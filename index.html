@@ -74,6 +74,20 @@
     <!-- 중앙 정렬 카드형 앱 컨테이너 -->
     <div id="app-shell" class="w-full sm:max-w-[430px] h-[100dvh] sm:h-[780px] bg-white dark:bg-zinc-900 sm:rounded-3xl sm:shadow-2xl sm:border border-gray-200 dark:border-zinc-800 flex flex-col overflow-hidden relative">
 
+        <!-- 인앱 실시간 새 메시지 플로팅 알림 배너 -->
+        <div id="inapp-notif-banner" onclick="handleInAppNotifClick()" class="hidden absolute top-3 left-3 right-3 z-50 bg-white/95 dark:bg-zinc-800/95 backdrop-blur-md border border-gray-200 dark:border-zinc-700 rounded-2xl p-3 shadow-xl flex items-center gap-3 cursor-pointer transition-all">
+            <div id="inapp-notif-avatar" class="w-10 h-10 rounded-full bg-gradient-to-tr from-pink-500 to-purple-600 flex items-center justify-center text-white font-bold text-sm shrink-0 overflow-hidden">
+                U
+            </div>
+            <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between gap-2">
+                    <p id="inapp-notif-title" class="text-xs font-bold truncate">새 메시지</p>
+                    <span class="text-[10px] text-blue-500 font-semibold shrink-0">지금</span>
+                </div>
+                <p id="inapp-notif-body" class="text-xs text-gray-600 dark:text-gray-300 truncate mt-0.5">메시지 내용</p>
+            </div>
+        </div>
+
         <!-- 전역 알림 토스트 메시지 -->
         <div id="toast-box" class="hidden fixed top-5 left-1/2 -translate-x-1/2 z-50 bg-zinc-900/90 dark:bg-white/95 text-white dark:text-zinc-900 text-xs font-medium px-4 py-2.5 rounded-full shadow-lg backdrop-blur-md transition-all">
         </div>
@@ -203,6 +217,10 @@
                 </div>
 
                 <div class="flex items-center gap-1">
+                    <button type="button" id="notif-bell-btn" onclick="toggleSiteNotifications()" class="relative p-2.5 rounded-full hover:bg-gray-100 dark:hover:bg-zinc-800 text-gray-700 dark:text-gray-200 transition" title="알림 설정">
+                        <i id="notif-bell-icon" class="fa-regular fa-bell text-lg"></i>
+                        <span id="notif-status-dot" class="hidden absolute top-2 right-2 w-2 h-2 rounded-full bg-emerald-500"></span>
+                    </button>
                     <button type="button" onclick="openMyPage()" class="p-2.5 rounded-full hover:bg-gray-100 dark:hover:bg-zinc-800 text-gray-700 dark:text-gray-200 transition" title="마이페이지 (프로필/프사 변경)">
                         <i class="fa-regular fa-user text-lg"></i>
                     </button>
@@ -871,6 +889,13 @@
         let currentRoomMessages = [];
         let onlineHeartbeatTimer = null;
         let typingDebounceTimer = null;
+
+        // 사이트 알림(브라우저 Notification + 인앱 배너/효과음) 상태
+        let siteNotifEnabled = false;
+        let lastNotifiedRoomTimestamps = {};
+        let isInitialRoomsLoaded = false;
+        let pendingNotifPartnerUsername = null;
+        let inAppNotifTimer = null;
 
         let unsubUsers = null;
         let unsubChatRooms = null;
@@ -1618,6 +1643,9 @@
         function enterInbox() {
             if (!currentUserProfile) return;
 
+            isInitialRoomsLoaded = false;
+            lastNotifiedRoomTimestamps = {};
+            initNotificationState();
             updateInboxHeaderUI();
             showView('inbox-view');
 
@@ -1677,6 +1705,30 @@
                 userChatRooms = items
                     .filter(r => Array.isArray(r.participants) && r.participants.includes(myUsername))
                     .sort((a, b) => (b.lastMessageTime || 0) - (a.lastMessageTime || 0));
+
+                // 탭 제목 안읽음 뱃지 업데이트
+                const unreadCount = userChatRooms.filter(r => r.unreadBy && r.unreadBy[myUsername]).length;
+                document.title = unreadCount > 0 ? `(${unreadCount}) 다이렉트 - 실시간 1:1 메시지` : '다이렉트 - 실시간 1:1 메시지';
+
+                // 새 메시지 도착 감지 및 알림 발송
+                userChatRooms.forEach(room => {
+                    const prevTs = lastNotifiedRoomTimestamps[room.id] || 0;
+                    const currTs = room.lastMessageTime || 0;
+
+                    if (isInitialRoomsLoaded && currTs > prevTs && room.lastSenderId && room.lastSenderId !== myUsername) {
+                        const isCurrentlyViewingThisRoom = (activeChatRoomId === room.id && document.visibilityState === 'visible');
+                        if (!isCurrentlyViewingThisRoom) {
+                            const senderUser = allUsersMap[room.lastSenderId] || {
+                                username: room.lastSenderId,
+                                nickname: `@${room.lastSenderId}`,
+                                avatarColor: 'from-blue-500 to-cyan-500'
+                            };
+                            triggerNewMessageAlert(senderUser, room.lastMessage || '새 메시지가 도착했습니다.');
+                        }
+                    }
+                    lastNotifiedRoomTimestamps[room.id] = currTs;
+                });
+                isInitialRoomsLoaded = true;
 
                 renderChatRoomsList();
 
@@ -2482,6 +2534,11 @@
                         };
                         setupCallOverlayUI(callerProfile, incoming.type || 'audio', 'incoming');
                         playRingtone();
+                        sendSystemNotification(
+                            `${callerProfile.nickname}님의 ${incoming.type === 'video' ? '영상' : '음성'} 통화`,
+                            '다이렉트에서 통화 요청이 도착했습니다.',
+                            callerProfile.username
+                        );
                     }
                     return;
                 }
@@ -2642,6 +2699,158 @@
             isCamOff = !isCamOff;
             localMediaStream.getVideoTracks().forEach(t => { t.enabled = !isCamOff; });
             updateCallControlButtonsUI();
+        };
+
+        // =========================================================================
+        // 사이트 알림 (브라우저 시스템 알림 + 인앱 플로팅 배너 & 알림음)
+        // =========================================================================
+        function initNotificationState() {
+            const savedPref = localStorage.getItem(`instadm_notif_enabled_${appId}`);
+            if ('Notification' in window && Notification.permission === 'granted' && savedPref !== 'false') {
+                siteNotifEnabled = true;
+            } else {
+                siteNotifEnabled = false;
+            }
+            updateNotifBellUI();
+        }
+
+        function updateNotifBellUI() {
+            const icon = document.getElementById('notif-bell-icon');
+            const dot = document.getElementById('notif-status-dot');
+            if (!icon || !dot) return;
+
+            if (siteNotifEnabled) {
+                icon.className = 'fa-solid fa-bell text-lg text-blue-500';
+                dot.classList.remove('hidden');
+            } else {
+                icon.className = 'fa-regular fa-bell text-lg';
+                dot.classList.add('hidden');
+            }
+        }
+
+        window.toggleSiteNotifications = async () => {
+            if (!('Notification' in window)) {
+                siteNotifEnabled = !siteNotifEnabled;
+                localStorage.setItem(`instadm_notif_enabled_${appId}`, String(siteNotifEnabled));
+                updateNotifBellUI();
+                showToast(siteNotifEnabled ? "앱 내 알림음이 켜졌습니다." : "알림이 꺼졌습니다.");
+                return;
+            }
+
+            if (siteNotifEnabled) {
+                siteNotifEnabled = false;
+                localStorage.setItem(`instadm_notif_enabled_${appId}`, 'false');
+                updateNotifBellUI();
+                showToast("사이트 알림이 꺼졌습니다.");
+                return;
+            }
+
+            if (Notification.permission === 'granted') {
+                siteNotifEnabled = true;
+                localStorage.setItem(`instadm_notif_enabled_${appId}`, 'true');
+                updateNotifBellUI();
+                playMessagePopSound();
+                showToast("🔔 새 메시지 및 통화 알림이 켜졌습니다!");
+                return;
+            }
+
+            if (Notification.permission === 'denied') {
+                siteNotifEnabled = true;
+                localStorage.setItem(`instadm_notif_enabled_${appId}`, 'true');
+                updateNotifBellUI();
+                showToast("브라우저 설정에서 알림이 차단되어 있어 앱 내 배너·알림음만 동작합니다.");
+                return;
+            }
+
+            try {
+                const permission = await Notification.requestPermission();
+                if (permission === 'granted') {
+                    siteNotifEnabled = true;
+                    localStorage.setItem(`instadm_notif_enabled_${appId}`, 'true');
+                    updateNotifBellUI();
+                    playMessagePopSound();
+                    showToast("🔔 브라우저 알림이 활성화되었습니다!");
+                } else {
+                    showToast("알림 권한이 거부되었습니다.");
+                }
+            } catch (e) {
+                showToast("알림 권한 요청 중 오류가 발생했습니다.");
+            }
+        };
+
+        function playMessagePopSound() {
+            try {
+                const Ctx = window.AudioContext || window.webkitAudioContext;
+                if (!Ctx) return;
+                if (!audioCtx) audioCtx = new Ctx();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(587.33, audioCtx.currentTime);
+                osc.frequency.setValueAtTime(880, audioCtx.currentTime + 0.08);
+                gain.gain.setValueAtTime(0.07, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.28);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.29);
+            } catch (e) {}
+        }
+
+        function sendSystemNotification(title, body, partnerUsername) {
+            if (!siteNotifEnabled || !('Notification' in window) || Notification.permission !== 'granted') return;
+            try {
+                const notif = new Notification(title, {
+                    body: body,
+                    tag: `instadm_${partnerUsername || 'msg'}`
+                });
+                notif.onclick = () => {
+                    window.focus();
+                    notif.close();
+                    if (partnerUsername && currentUserProfile) {
+                        openChatWithUser(partnerUsername);
+                    }
+                };
+            } catch (e) {}
+        }
+
+        function triggerNewMessageAlert(senderUser, messageText) {
+            playMessagePopSound();
+
+            // 1. 앱 내 상단 플로팅 배너 표시
+            const banner = document.getElementById('inapp-notif-banner');
+            const avatarEl = document.getElementById('inapp-notif-avatar');
+            const titleEl = document.getElementById('inapp-notif-title');
+            const bodyEl = document.getElementById('inapp-notif-body');
+
+            if (banner && avatarEl && titleEl && bodyEl) {
+                pendingNotifPartnerUsername = senderUser.username;
+                avatarEl.className = `w-10 h-10 rounded-full bg-gradient-to-tr ${senderUser.avatarColor || 'from-pink-500 to-purple-600'} flex items-center justify-center text-white font-bold text-sm shrink-0 overflow-hidden`;
+                avatarEl.innerHTML = renderAvatarInner(senderUser);
+                titleEl.textContent = `${senderUser.nickname} (@${senderUser.username})`;
+                bodyEl.textContent = messageText;
+
+                banner.classList.remove('hidden');
+                clearTimeout(inAppNotifTimer);
+                inAppNotifTimer = setTimeout(() => {
+                    banner.classList.add('hidden');
+                }, 4000);
+            }
+
+            // 2. 브라우저 시스템 알림 발송
+            sendSystemNotification(
+                `${senderUser.nickname} (@${senderUser.username})`,
+                messageText,
+                senderUser.username
+            );
+        }
+
+        window.handleInAppNotifClick = () => {
+            const banner = document.getElementById('inapp-notif-banner');
+            if (banner) banner.classList.add('hidden');
+            if (pendingNotifPartnerUsername && currentUserProfile) {
+                openChatWithUser(pendingNotifPartnerUsername);
+            }
         };
 
         // =========================================================================
