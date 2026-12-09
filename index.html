@@ -24,8 +24,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Grand+Hotel&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <!-- Font Awesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <!-- GunDB 실시간 다중 기기 동기화 엔진 (별도 서버 설정 불필요) -->
-    <script src="https://cdn.jsdelivr.net/npm/gun/gun.js"></script>
+    <!-- MQTT.js 실시간 다중 기기·브라우저 동기화 엔진 (별도 서버 설정 불필요) -->
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
     <style>
         .insta-logo {
             font-family: 'Grand Hotel', cursive;
@@ -99,9 +99,9 @@
              ===================================================================== -->
         <div id="auth-view" class="flex-1 flex flex-col justify-between p-6 overflow-y-auto">
             <div class="flex items-center justify-between">
-                <span id="cloud-sync-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 text-[11px] font-semibold">
-                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                    실시간 서버 연결됨
+                <span id="cloud-sync-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 text-[11px] font-semibold">
+                    <span id="cloud-sync-dot" class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+                    <span id="cloud-sync-text">실시간 서버 연결 중...</span>
                 </span>
                 <button type="button" onclick="toggleDarkMode()" class="p-2.5 rounded-full bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-zinc-700 transition" title="테마 전환">
                     <i class="fa-solid fa-moon dark:hidden"></i>
@@ -661,27 +661,39 @@
     </div>
 
     <!-- =========================================================================
-         실시간 다중 기기 P2P 동기화(GunDB) + 로컬 캐시 하이브리드 엔진
+         실시간 다중 기기·브라우저 MQTT WebSocket 동기화 + 로컬 캐시 하이브리드 엔진
          ========================================================================= -->
     <script type="module">
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'direct-messenger-global-v1';
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'direct-messenger-global-v2';
 
-        // 외부 서버 설정 없이 즉시 동작하는 공개 GunDB 실시간 릴레이 노드 목록
-        const GUN_PEERS = [
-            'https://gun-manhattan.herokuapp.com/gun',
-            'https://peer.wallie.io/gun',
-            'https://gundb-relay-mlccl.ondigitalocean.app/gun'
+        // 브라우저 간 즉시 동기화를 위한 안정적인 공개 WebSocket 브로커 (이중화 연결)
+        const MQTT_BROKERS = [
+            'wss://broker.emqx.io:8084/mqtt',
+            'wss://broker.hivemq.com:8884/mqtt'
         ];
-
-        const gun = typeof Gun !== 'undefined'
-            ? Gun({ peers: GUN_PEERS, localStorage: false })
-            : null;
-
-        const rootNode = gun ? gun.get('direct_app_network').get(appId) : null;
+        const TOPIC_PREFIX = `direct_chat_net_2026/${appId}`;
 
         const syncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(`instadm_sync_${appId}`) : null;
         const localListeners = { users: [], chatRooms: [], messages: [], calls: [] };
-        const activeGunStreams = {};
+        const mqttClients = [];
+        let isRemoteBrokerConnected = false;
+
+        function updateCloudBadgeUI(connected) {
+            isRemoteBrokerConnected = connected;
+            const badge = document.getElementById('cloud-sync-badge');
+            const dot = document.getElementById('cloud-sync-dot');
+            const text = document.getElementById('cloud-sync-text');
+            if (!badge || !dot || !text) return;
+            if (connected) {
+                badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 text-[11px] font-semibold';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse';
+                text.textContent = '실시간 서버 연결됨';
+            } else {
+                badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 text-[11px] font-semibold';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse';
+                text.textContent = '서버 재연결 중...';
+            }
+        }
 
         // -------------------------------------------------------------------------
         // 로컬 IndexedDB (빠른 캐시 & 오프라인/즉시 응답용)
@@ -761,106 +773,122 @@
         }
 
         // -------------------------------------------------------------------------
-        // GunDB 원격 클라우드 실시간 동기화 브릿지
+        // MQTT Retained 실시간 클라우드 동기화 브릿지 (네이버 <-> 크롬 <-> PC 즉시 전파)
         // -------------------------------------------------------------------------
-        function pushToRemoteGun(colName, docId, payloadObj) {
-            if (!rootNode) return;
-            try {
-                const envelope = {
-                    payload: JSON.stringify(payloadObj),
-                    updatedAt: Date.now()
-                };
-                rootNode.get(colName).get(docId).put(envelope);
-            } catch (e) {
-                console.warn("원격 동기화 전송 지연:", e);
-            }
-        }
+        function initRealtimeBrokers() {
+            if (typeof mqtt === 'undefined') return;
 
-        function fetchOnceFromRemoteGun(colName, docId, timeoutMs = 1600) {
-            return new Promise((resolve) => {
-                if (!rootNode) return resolve(null);
-                let settled = false;
-                const timer = setTimeout(() => {
-                    if (!settled) {
-                        settled = true;
-                        resolve(null);
-                    }
-                }, timeoutMs);
-
+            MQTT_BROKERS.forEach((brokerUrl) => {
                 try {
-                    rootNode.get(colName).get(docId).once((data) => {
-                        if (settled) return;
-                        settled = true;
-                        clearTimeout(timer);
-                        if (!data || !data.payload) return resolve(null);
-                        try {
-                            const parsed = JSON.parse(data.payload);
-                            resolve(parsed && !parsed.__deleted ? parsed : null);
-                        } catch (e) {
-                            resolve(null);
+                    const client = mqtt.connect(brokerUrl, {
+                        clientId: 'direct_' + Math.random().toString(36).slice(2, 10),
+                        clean: true,
+                        connectTimeout: 8000,
+                        reconnectPeriod: 3000
+                    });
+
+                    client.on('connect', async () => {
+                        updateCloudBadgeUI(true);
+                        // 모든 컬렉션의 Retained 메시지 구독 (접속 즉시 기존 가입자·대화방 전부 자동 수신!)
+                        client.subscribe(`${TOPIC_PREFIX}/data/#`, { qos: 1 });
+
+                        // 내 로컬 DB에 있는 사용자/대화방도 재전파하여 다른 브라우저가 즉시 찾을 수 있게 보장
+                        for (const colName of ['users', 'chatRooms']) {
+                            const localItems = await idbGetAll(colName);
+                            localItems.forEach(item => {
+                                if (item && item.id && !item.__deleted) {
+                                    publishToBrokerClient(client, colName, item.id, item);
+                                }
+                            });
                         }
                     });
-                } catch (e) {
-                    clearTimeout(timer);
-                    resolve(null);
-                }
-            });
-        }
 
-        function ensureRemoteCollectionStream(colName) {
-            if (!rootNode || activeGunStreams[colName]) return;
-            activeGunStreams[colName] = true;
+                    client.on('message', async (topic, payloadBuf) => {
+                        try {
+                            const prefix = `${TOPIC_PREFIX}/data/`;
+                            if (!topic.startsWith(prefix)) return;
+                            const rest = topic.slice(prefix.length);
+                            const slashIdx = rest.indexOf('/');
+                            if (slashIdx === -1) return;
 
-            rootNode.get(colName).map().on(async (data, docId) => {
-                if (!data || !data.payload || !docId || docId === '_') return;
-                try {
-                    const parsed = JSON.parse(data.payload);
-                    if (!parsed) return;
+                            const colName = rest.slice(0, slashIdx);
+                            const docId = decodeURIComponent(rest.slice(slashIdx + 1));
+                            if (!['users', 'chatRooms', 'messages', 'calls'].includes(colName)) return;
 
-                    if (parsed.__deleted) {
-                        await idbDelete(colName, docId, false);
-                        return;
-                    }
+                            const rawStr = payloadBuf.toString();
+                            if (!rawStr) return;
+                            const parsed = JSON.parse(rawStr);
+                            if (!parsed) return;
 
-                    const localExisting = await idbGet(colName, docId);
-                    const remoteTs = data.updatedAt || parsed.updatedAt || parsed.lastMessageTime || parsed.createdAt || 0;
-                    const localTs = localExisting?._syncTs || localExisting?.lastMessageTime || localExisting?.createdAt || 0;
+                            if (parsed.__deleted) {
+                                await idbDelete(colName, docId, false);
+                                return;
+                            }
 
-                    if (!localExisting || remoteTs >= localTs) {
-                        await idbPut(colName, { ...parsed, id: docId, _syncTs: remoteTs }, false);
-                    }
+                            const localExisting = await idbGet(colName, docId);
+                            const remoteTs = parsed._syncTs || parsed.lastMessageTime || parsed.createdAt || 0;
+                            const localTs = localExisting?._syncTs || localExisting?.lastMessageTime || localExisting?.createdAt || 0;
+
+                            if (!localExisting || remoteTs > localTs) {
+                                await idbPut(colName, { ...parsed, id: docId, _syncTs: remoteTs }, false);
+                            }
+                        } catch (e) {}
+                    });
+
+                    client.on('offline', () => {
+                        const anyConnected = mqttClients.some(c => c.connected);
+                        updateCloudBadgeUI(anyConnected);
+                    });
+
+                    client.on('error', () => {});
+                    mqttClients.push(client);
                 } catch (e) {}
             });
         }
 
-        // 초기 부팅 시부터 사용자·대화방·통화 스트림을 원격 네트워크와 실시간 동기화
-        ['users', 'chatRooms', 'messages', 'calls'].forEach(ensureRemoteCollectionStream);
+        function publishToBrokerClient(client, colName, docId, payloadObj) {
+            if (!client || !client.connected) return;
+            const topic = `${TOPIC_PREFIX}/data/${colName}/${encodeURIComponent(docId)}`;
+            // calls는 일회성 시그널링이므로 retain: false, 나머지(users, chatRooms, messages)는 retain: true로 영구 보관
+            const shouldRetain = colName !== 'calls';
+            client.publish(topic, JSON.stringify(payloadObj), { qos: 1, retain: shouldRetain });
+        }
+
+        function pushToRemoteBroker(colName, docId, payloadObj) {
+            mqttClients.forEach(client => publishToBrokerClient(client, colName, docId, payloadObj));
+        }
+
+        function waitForBrokerSync(ms = 900) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        // 부팅 즉시 실시간 브로커 연결 시작
+        initRealtimeBrokers();
 
         // -------------------------------------------------------------------------
-        // 통합 DB 추상화 레이어 (로컬 즉시 반영 + 원격 P2P 실시간 전파)
+        // 통합 DB 추상화 레이어 (로컬 즉시 반영 + 원격 MQTT 실시간 전파)
         // -------------------------------------------------------------------------
         async function dbGetDoc(colName, docId) {
-            // 1. 먼저 원격 네트워크에서 최신 문서 확인 후 로컬 캐시 갱신
-            const remoteDoc = await fetchOnceFromRemoteGun(colName, docId, 1400);
-            if (remoteDoc) {
-                await idbPut(colName, { ...remoteDoc, id: docId }, false);
-                return { ...remoteDoc, id: docId };
-            }
-            return await idbGet(colName, docId);
+            let localDoc = await idbGet(colName, docId);
+            if (localDoc && !localDoc.__deleted) return localDoc;
+
+            // 브로커에서 Retained 데이터가 도착할 수 있도록 잠시 대기 후 재확인
+            await waitForBrokerSync(850);
+            localDoc = await idbGet(colName, docId);
+            return (localDoc && !localDoc.__deleted) ? localDoc : null;
         }
 
         async function dbSetDoc(colName, docId, data, merge = false) {
             const existing = merge ? (await idbGet(colName, docId)) || {} : {};
             const merged = { ...existing, ...data, id: docId, _syncTs: Date.now() };
             await idbPut(colName, merged, true);
-            pushToRemoteGun(colName, docId, merged);
+            pushToRemoteBroker(colName, docId, merged);
         }
 
         async function dbUpdateDoc(colName, docId, updates) {
             const existing = await idbGet(colName, docId);
             if (!existing) return;
 
-            // 점 표기법(예: "unreadBy.minsu", "typingStatus.minsu") 평탄화 적용
             const nextObj = { ...existing, _syncTs: Date.now() };
             for (const [key, val] of Object.entries(updates)) {
                 if (key.includes('.')) {
@@ -872,23 +900,22 @@
             }
 
             await idbPut(colName, nextObj, true);
-            pushToRemoteGun(colName, docId, nextObj);
+            pushToRemoteBroker(colName, docId, nextObj);
         }
 
         async function dbAddDoc(colName, data) {
             const newId = 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
             const record = { ...data, id: newId, _syncTs: Date.now() };
             await idbPut(colName, record, true);
-            pushToRemoteGun(colName, newId, record);
+            pushToRemoteBroker(colName, newId, record);
         }
 
         async function dbDeleteDoc(colName, docId) {
             await idbDelete(colName, docId, true);
-            pushToRemoteGun(colName, docId, { id: docId, __deleted: true });
+            pushToRemoteBroker(colName, docId, { id: docId, __deleted: true, _syncTs: Date.now() });
         }
 
         function dbSubscribeCollection(colName, onData) {
-            ensureRemoteCollectionStream(colName);
             localListeners[colName].push(onData);
             notifyLocalCollection(colName);
             return () => {
@@ -1833,13 +1860,12 @@
             const rawVal = e.target.value;
             renderModalUsersList(rawVal);
 
-            // 정확한 @아이디를 입력한 경우 원격 네트워크에서 직접 조회하여 즉시 목록에 추가
+            // 정확한 @아이디를 입력한 경우 로컬/동기화 캐시 재조회
             const cleanId = rawVal.trim().toLowerCase().replace(/^@+/, '');
             if (cleanId && cleanId.length >= 2 && !allUsersMap[cleanId] && cleanId !== currentUserProfile?.username) {
-                const foundRemote = await fetchOnceFromRemoteGun('users', cleanId, 1200);
+                const foundRemote = await dbGetDoc('users', cleanId);
                 if (foundRemote && foundRemote.username) {
                     allUsersMap[foundRemote.username] = foundRemote;
-                    await idbPut('users', { ...foundRemote, id: foundRemote.username }, false);
                     renderModalUsersList(document.getElementById('modal-user-search').value);
                 }
             }
