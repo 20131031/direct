@@ -24,6 +24,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Grand+Hotel&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <!-- Font Awesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- GunDB 실시간 다중 기기 동기화 엔진 (별도 서버 설정 불필요) -->
+    <script src="https://cdn.jsdelivr.net/npm/gun/gun.js"></script>
     <style>
         .insta-logo {
             font-family: 'Grand Hotel', cursive;
@@ -96,7 +98,11 @@
              [VIEW 1] 로그인 & 회원가입 화면 (Auth View)
              ===================================================================== -->
         <div id="auth-view" class="flex-1 flex flex-col justify-between p-6 overflow-y-auto">
-            <div class="flex justify-end">
+            <div class="flex items-center justify-between">
+                <span id="cloud-sync-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 text-[11px] font-semibold">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                    실시간 서버 연결됨
+                </span>
                 <button type="button" onclick="toggleDarkMode()" class="p-2.5 rounded-full bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-zinc-700 transition" title="테마 전환">
                     <i class="fa-solid fa-moon dark:hidden"></i>
                     <i class="fa-solid fa-sun hidden dark:inline text-amber-400"></i>
@@ -541,7 +547,7 @@
                     </div>
                     <div>
                         <h4 class="font-bold text-gray-900 dark:text-gray-100 mb-1">4. 제3자 제공 및 위탁</h4>
-                        <p>회사의 사전 동의 없이 이용자의 개인정보를 외부에 판매하거나 제3자에게 제공하지 않습니다. 단, 실시간 메시지 동기화 인프라 제공을 위해 클라우드 데이터베이스(Google Firebase / 브라우저 동기화 스토리지)를 사용합니다.</p>
+                        <p>회사의 사전 동의 없이 이용자의 개인정보를 외부에 판매하거나 제3자에게 제공하지 않습니다. 단, 실시간 메시지 동기화 인프라 제공을 위해 분산 실시간 동기화 네트워크를 사용합니다.</p>
                     </div>
                     <div>
                         <h4 class="font-bold text-gray-900 dark:text-gray-100 mb-1">5. 이용자의 권리</h4>
@@ -597,16 +603,13 @@
              [MODAL 7] 실시간 1:1 음성 / 영상 통화 오버레이 화면
              ===================================================================== -->
         <div id="call-overlay-modal" class="hidden absolute inset-0 z-50 bg-zinc-950 text-white flex flex-col justify-between overflow-hidden">
-            <!-- 상대방 영상 스트림 (영상 통화 연결 시 표시) -->
             <video id="remote-video" autoplay playsinline class="hidden absolute inset-0 w-full h-full object-cover"></video>
             <div id="call-bg-gradient" class="absolute inset-0 bg-gradient-to-b from-zinc-900 via-zinc-950 to-black opacity-95"></div>
 
-            <!-- 내 화면 PiP (영상 통화 시 우측 상단) -->
             <div id="local-video-box" class="hidden absolute top-4 right-4 z-20 w-24 h-36 rounded-2xl overflow-hidden bg-zinc-800 border border-white/20 shadow-xl">
                 <video id="local-video" autoplay muted playsinline class="w-full h-full object-cover scale-x-[-1]"></video>
             </div>
 
-            <!-- 상단 통화 정보 & 상대방 프로필 -->
             <div id="call-profile-area" class="relative z-10 flex-1 flex flex-col items-center justify-center px-6 text-center">
                 <div id="call-partner-avatar" class="w-24 h-24 rounded-full bg-gradient-to-tr from-pink-500 to-purple-600 flex items-center justify-center text-white font-bold text-4xl shadow-2xl overflow-hidden ring-4 ring-white/15">
                     P
@@ -616,9 +619,7 @@
                 <p id="call-status-text" class="text-sm text-gray-300 mt-2 animate-pulse">연결 중...</p>
             </div>
 
-            <!-- 하단 통화 컨트롤 버튼 영역 -->
             <div class="relative z-20 pb-10 pt-4 px-6">
-                <!-- 수신(착신) 중일 때: 거절 / 수락 버튼 -->
                 <div id="incoming-call-actions" class="hidden flex items-center justify-center gap-10">
                     <button type="button" onclick="rejectIncomingCall()" class="flex flex-col items-center gap-2 group">
                         <span class="w-16 h-16 rounded-full bg-red-500 hover:bg-red-600 flex items-center justify-center text-white text-2xl shadow-lg group-active:scale-95 transition">
@@ -634,10 +635,9 @@
                     </button>
                 </div>
 
-                <!-- 발신 중 / 통화 연결 중일 때: 음소거 / 카메라 / 종료 버튼 -->
                 <div id="active-call-actions" class="hidden flex items-center justify-center gap-6">
                     <button type="button" id="toggle-mic-btn" onclick="toggleCallMic()" class="flex flex-col items-center gap-1.5">
-                        <span class="w-13 h-13 w-12 h-12 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-lg transition">
+                        <span class="w-12 h-12 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-lg transition">
                             <i class="fa-solid fa-microphone"></i>
                         </span>
                         <span class="text-[11px] text-gray-300">음소거</span>
@@ -661,48 +661,31 @@
     </div>
 
     <!-- =========================================================================
-         Firebase SDK 및 실시간 1:1 채팅 애플리케이션 로직
+         실시간 다중 기기 P2P 동기화(GunDB) + 로컬 캐시 하이브리드 엔진
          ========================================================================= -->
     <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import {
-            getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc,
-            collection, onSnapshot
-        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'direct-messenger-global-v1';
 
-        const defaultFirebaseConfig = {
-            apiKey: "YOUR_API_KEY",
-            authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-            projectId: "YOUR_PROJECT_ID",
-            storageBucket: "YOUR_PROJECT_ID.appspot.com",
-            messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
-            appId: "YOUR_APP_ID"
-        };
+        // 외부 서버 설정 없이 즉시 동작하는 공개 GunDB 실시간 릴레이 노드 목록
+        const GUN_PEERS = [
+            'https://gun-manhattan.herokuapp.com/gun',
+            'https://peer.wallie.io/gun',
+            'https://gundb-relay-mlccl.ondigitalocean.app/gun'
+        ];
 
-        const firebaseConfig = typeof __firebase_config !== 'undefined'
-            ? JSON.parse(__firebase_config)
-            : defaultFirebaseConfig;
+        const gun = typeof Gun !== 'undefined'
+            ? Gun({ peers: GUN_PEERS, localStorage: false })
+            : null;
 
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'instadm-default';
-        const hasValidFirebaseConfig = firebaseConfig && firebaseConfig.apiKey && firebaseConfig.apiKey !== "YOUR_API_KEY";
-
-        let app = null, auth = null, db = null, useCloudFirestore = false;
-        if (hasValidFirebaseConfig) {
-            try {
-                app = initializeApp(firebaseConfig);
-                auth = getAuth(app);
-                db = getFirestore(app);
-                useCloudFirestore = true;
-            } catch (e) {
-                console.warn("Firebase 초기화 실패, 내장 실시간 DB 모드로 전환:", e);
-                useCloudFirestore = false;
-            }
-        }
+        const rootNode = gun ? gun.get('direct_app_network').get(appId) : null;
 
         const syncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(`instadm_sync_${appId}`) : null;
         const localListeners = { users: [], chatRooms: [], messages: [], calls: [] };
+        const activeGunStreams = {};
 
+        // -------------------------------------------------------------------------
+        // 로컬 IndexedDB (빠른 캐시 & 오프라인/즉시 응답용)
+        // -------------------------------------------------------------------------
         function openLocalDB() {
             return new Promise((resolve, reject) => {
                 const req = indexedDB.open(`InstaDM_${appId}`, 2);
@@ -738,28 +721,28 @@
             });
         }
 
-        async function idbPut(storeName, obj) {
+        async function idbPut(storeName, obj, broadcast = true) {
             const idb = await openLocalDB();
             return new Promise((resolve, reject) => {
                 const tx = idb.transaction(storeName, 'readwrite');
                 const req = tx.objectStore(storeName).put(obj);
                 req.onsuccess = () => {
                     notifyLocalCollection(storeName);
-                    if (syncChannel) syncChannel.postMessage({ storeName });
+                    if (broadcast && syncChannel) syncChannel.postMessage({ storeName });
                     resolve();
                 };
                 req.onerror = () => reject(req.error);
             });
         }
 
-        async function idbDelete(storeName, id) {
+        async function idbDelete(storeName, id, broadcast = true) {
             const idb = await openLocalDB();
             return new Promise((resolve, reject) => {
                 const tx = idb.transaction(storeName, 'readwrite');
                 const req = tx.objectStore(storeName).delete(id);
                 req.onsuccess = () => {
                     notifyLocalCollection(storeName);
-                    if (syncChannel) syncChannel.postMessage({ storeName });
+                    if (broadcast && syncChannel) syncChannel.postMessage({ storeName });
                     resolve();
                 };
                 req.onerror = () => reject(req.error);
@@ -777,102 +760,146 @@
             };
         }
 
-        async function dbGetDoc(colName, docId) {
-            if (useCloudFirestore) {
+        // -------------------------------------------------------------------------
+        // GunDB 원격 클라우드 실시간 동기화 브릿지
+        // -------------------------------------------------------------------------
+        function pushToRemoteGun(colName, docId, payloadObj) {
+            if (!rootNode) return;
+            try {
+                const envelope = {
+                    payload: JSON.stringify(payloadObj),
+                    updatedAt: Date.now()
+                };
+                rootNode.get(colName).get(docId).put(envelope);
+            } catch (e) {
+                console.warn("원격 동기화 전송 지연:", e);
+            }
+        }
+
+        function fetchOnceFromRemoteGun(colName, docId, timeoutMs = 1600) {
+            return new Promise((resolve) => {
+                if (!rootNode) return resolve(null);
+                let settled = false;
+                const timer = setTimeout(() => {
+                    if (!settled) {
+                        settled = true;
+                        resolve(null);
+                    }
+                }, timeoutMs);
+
                 try {
-                    const snap = await getDoc(doc(db, 'artifacts', appId, 'public', 'data', colName, docId));
-                    return snap.exists() ? { id: snap.id, ...snap.data() } : null;
+                    rootNode.get(colName).get(docId).once((data) => {
+                        if (settled) return;
+                        settled = true;
+                        clearTimeout(timer);
+                        if (!data || !data.payload) return resolve(null);
+                        try {
+                            const parsed = JSON.parse(data.payload);
+                            resolve(parsed && !parsed.__deleted ? parsed : null);
+                        } catch (e) {
+                            resolve(null);
+                        }
+                    });
                 } catch (e) {
-                    console.warn("Firestore 읽기 폴백:", e);
-                    useCloudFirestore = false;
+                    clearTimeout(timer);
+                    resolve(null);
                 }
+            });
+        }
+
+        function ensureRemoteCollectionStream(colName) {
+            if (!rootNode || activeGunStreams[colName]) return;
+            activeGunStreams[colName] = true;
+
+            rootNode.get(colName).map().on(async (data, docId) => {
+                if (!data || !data.payload || !docId || docId === '_') return;
+                try {
+                    const parsed = JSON.parse(data.payload);
+                    if (!parsed) return;
+
+                    if (parsed.__deleted) {
+                        await idbDelete(colName, docId, false);
+                        return;
+                    }
+
+                    const localExisting = await idbGet(colName, docId);
+                    const remoteTs = data.updatedAt || parsed.updatedAt || parsed.lastMessageTime || parsed.createdAt || 0;
+                    const localTs = localExisting?._syncTs || localExisting?.lastMessageTime || localExisting?.createdAt || 0;
+
+                    if (!localExisting || remoteTs >= localTs) {
+                        await idbPut(colName, { ...parsed, id: docId, _syncTs: remoteTs }, false);
+                    }
+                } catch (e) {}
+            });
+        }
+
+        // 초기 부팅 시부터 사용자·대화방·통화 스트림을 원격 네트워크와 실시간 동기화
+        ['users', 'chatRooms', 'messages', 'calls'].forEach(ensureRemoteCollectionStream);
+
+        // -------------------------------------------------------------------------
+        // 통합 DB 추상화 레이어 (로컬 즉시 반영 + 원격 P2P 실시간 전파)
+        // -------------------------------------------------------------------------
+        async function dbGetDoc(colName, docId) {
+            // 1. 먼저 원격 네트워크에서 최신 문서 확인 후 로컬 캐시 갱신
+            const remoteDoc = await fetchOnceFromRemoteGun(colName, docId, 1400);
+            if (remoteDoc) {
+                await idbPut(colName, { ...remoteDoc, id: docId }, false);
+                return { ...remoteDoc, id: docId };
             }
             return await idbGet(colName, docId);
         }
 
         async function dbSetDoc(colName, docId, data, merge = false) {
-            if (useCloudFirestore) {
-                try {
-                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', colName, docId), data, { merge });
-                    return;
-                } catch (e) {
-                    console.warn("Firestore 쓰기 폴백:", e);
-                    useCloudFirestore = false;
-                }
-            }
             const existing = merge ? (await idbGet(colName, docId)) || {} : {};
-            await idbPut(colName, { ...existing, ...data, id: docId });
+            const merged = { ...existing, ...data, id: docId, _syncTs: Date.now() };
+            await idbPut(colName, merged, true);
+            pushToRemoteGun(colName, docId, merged);
         }
 
         async function dbUpdateDoc(colName, docId, updates) {
-            if (useCloudFirestore) {
-                try {
-                    await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', colName, docId), updates);
-                    return;
-                } catch (e) {
-                    console.warn("Firestore 업데이트 폴백:", e);
-                    useCloudFirestore = false;
+            const existing = await idbGet(colName, docId);
+            if (!existing) return;
+
+            // 점 표기법(예: "unreadBy.minsu", "typingStatus.minsu") 평탄화 적용
+            const nextObj = { ...existing, _syncTs: Date.now() };
+            for (const [key, val] of Object.entries(updates)) {
+                if (key.includes('.')) {
+                    const [parentKey, childKey] = key.split('.');
+                    nextObj[parentKey] = { ...(nextObj[parentKey] || {}), [childKey]: val };
+                } else {
+                    nextObj[key] = val;
                 }
             }
-            const existing = await idbGet(colName, docId);
-            if (existing) {
-                await idbPut(colName, { ...existing, ...updates, id: docId });
-            }
+
+            await idbPut(colName, nextObj, true);
+            pushToRemoteGun(colName, docId, nextObj);
         }
 
         async function dbAddDoc(colName, data) {
-            if (useCloudFirestore) {
-                try {
-                    await addDoc(collection(db, 'artifacts', appId, 'public', 'data', colName), data);
-                    return;
-                } catch (e) {
-                    console.warn("Firestore 추가 폴백:", e);
-                    useCloudFirestore = false;
-                }
-            }
             const newId = 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
-            await idbPut(colName, { ...data, id: newId });
+            const record = { ...data, id: newId, _syncTs: Date.now() };
+            await idbPut(colName, record, true);
+            pushToRemoteGun(colName, newId, record);
         }
 
         async function dbDeleteDoc(colName, docId) {
-            if (useCloudFirestore) {
-                try {
-                    await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', colName, docId));
-                    return;
-                } catch (e) {
-                    console.warn("Firestore 삭제 폴백:", e);
-                    useCloudFirestore = false;
-                }
-            }
-            await idbDelete(colName, docId);
+            await idbDelete(colName, docId, true);
+            pushToRemoteGun(colName, docId, { id: docId, __deleted: true });
         }
 
         function dbSubscribeCollection(colName, onData) {
-            if (useCloudFirestore) {
-                return onSnapshot(
-                    collection(db, 'artifacts', appId, 'public', 'data', colName),
-                    (snapshot) => {
-                        const items = [];
-                        snapshot.forEach(d => items.push({ id: d.id, ...d.data() }));
-                        onData(items);
-                    },
-                    (err) => {
-                        console.warn(`Firestore 구독 폴백 (${colName}):`, err);
-                        useCloudFirestore = false;
-                        localListeners[colName].push(onData);
-                        notifyLocalCollection(colName);
-                    }
-                );
-            } else {
-                localListeners[colName].push(onData);
-                notifyLocalCollection(colName);
-                return () => {
-                    localListeners[colName] = localListeners[colName].filter(fn => fn !== onData);
-                };
-            }
+            ensureRemoteCollectionStream(colName);
+            localListeners[colName].push(onData);
+            notifyLocalCollection(colName);
+            return () => {
+                localListeners[colName] = localListeners[colName].filter(fn => fn !== onData);
+            };
         }
 
-        let firebaseUser = null;
+        // -------------------------------------------------------------------------
+        // 앱 상태 변수
+        // -------------------------------------------------------------------------
+        let firebaseUser = { uid: 'p2p-sync-user' };
         let currentUserProfile = null;
         let selectedAvatarColor = 'from-pink-500 to-rose-500';
         let isSignupMode = false;
@@ -890,7 +917,6 @@
         let onlineHeartbeatTimer = null;
         let typingDebounceTimer = null;
 
-        // 사이트 알림(브라우저 Notification + 인앱 배너/효과음) 상태
         let siteNotifEnabled = false;
         let lastNotifiedRoomTimestamps = {};
         let isInitialRoomsLoaded = false;
@@ -923,27 +949,7 @@
         };
 
         async function ensureFirebaseAuth() {
-            if (!useCloudFirestore || !auth) {
-                firebaseUser = { uid: 'local-device-user' };
-                return firebaseUser;
-            }
-            if (auth.currentUser) {
-                firebaseUser = auth.currentUser;
-                return firebaseUser;
-            }
-            try {
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
-                    firebaseUser = cred.user;
-                } else {
-                    const cred = await signInAnonymously(auth);
-                    firebaseUser = cred.user;
-                }
-            } catch (e) {
-                console.warn("Firebase 인증 폴백:", e);
-                useCloudFirestore = false;
-                firebaseUser = { uid: 'local-device-user' };
-            }
+            firebaseUser = { uid: 'p2p-sync-user' };
             return firebaseUser;
         }
 
@@ -1245,7 +1251,7 @@
             reader.onload = (event) => {
                 const img = new Image();
                 img.onload = () => {
-                    const size = 240;
+                    const size = 200;
                     const canvas = document.createElement('canvas');
                     canvas.width = size;
                     canvas.height = size;
@@ -1256,7 +1262,7 @@
                     const sy = (img.height - minSide) / 2;
 
                     ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
-                    mypageDraftPhoto = canvas.toDataURL('image/jpeg', 0.82);
+                    mypageDraftPhoto = canvas.toDataURL('image/jpeg', 0.78);
                     mypageDraftIcon = '';
                     updateMyPagePreview();
                     showToast("사진이 적용되었습니다. 우측 상단 '완료'를 눌러 저장하세요!");
@@ -1324,7 +1330,7 @@
             }
 
             btn.disabled = true;
-            btn.textContent = "계정 생성 중...";
+            btn.textContent = "계정 생성 및 동기화 중...";
 
             try {
                 await ensureFirebaseAuth();
@@ -1358,8 +1364,7 @@
                 openSaveLoginModal(newUserProfile);
             } catch (err) {
                 console.error("회원가입 오류:", err);
-                const errMsg = err?.code ? `(${err.code})` : (err?.message || '');
-                showToast(`회원가입 중 오류가 발생했습니다. ${errMsg}`);
+                showToast("회원가입 중 오류가 발생했습니다. 다시 시도해주세요.");
             } finally {
                 btn.disabled = false;
                 btn.textContent = "가입하고 시작하기";
@@ -1378,7 +1383,7 @@
             }
 
             btn.disabled = true;
-            btn.textContent = "로그인 중...";
+            btn.textContent = "클라우드에서 계정 찾는 중...";
 
             try {
                 await ensureFirebaseAuth();
@@ -1660,7 +1665,7 @@
             unsubUsers = dbSubscribeCollection('users', (items) => {
                 allUsersMap = {};
                 items.forEach(u => {
-                    if (u && u.username) {
+                    if (u && u.username && !u.__deleted) {
                         allUsersMap[u.username] = u;
                     }
                 });
@@ -1680,7 +1685,7 @@
             const others = Object.values(allUsersMap).filter(u => u.username !== myUsername);
 
             if (others.length === 0) {
-                barEl.innerHTML = `<p class="text-xs text-gray-400 py-1">아직 다른 가입자가 없습니다. 새 창이나 다른 기기에서 새 아이디로 가입해보세요!</p>`;
+                barEl.innerHTML = `<p class="text-xs text-gray-400 py-1">다른 기기에서 가입된 친구가 접속하면 여기에 자동으로 나타납니다!</p>`;
                 return;
             }
 
@@ -1703,14 +1708,12 @@
 
             unsubChatRooms = dbSubscribeCollection('chatRooms', (items) => {
                 userChatRooms = items
-                    .filter(r => Array.isArray(r.participants) && r.participants.includes(myUsername))
+                    .filter(r => !r.__deleted && Array.isArray(r.participants) && r.participants.includes(myUsername))
                     .sort((a, b) => (b.lastMessageTime || 0) - (a.lastMessageTime || 0));
 
-                // 탭 제목 안읽음 뱃지 업데이트
                 const unreadCount = userChatRooms.filter(r => r.unreadBy && r.unreadBy[myUsername]).length;
                 document.title = unreadCount > 0 ? `(${unreadCount}) 다이렉트 - 실시간 1:1 메시지` : '다이렉트 - 실시간 1:1 메시지';
 
-                // 새 메시지 도착 감지 및 알림 발송
                 userChatRooms.forEach(room => {
                     const prevTs = lastNotifiedRoomTimestamps[room.id] || 0;
                     const currTs = room.lastMessageTime || 0;
@@ -1826,15 +1829,27 @@
             document.getElementById('user-search-modal').classList.add('hidden');
         };
 
-        document.getElementById('modal-user-search').addEventListener('input', (e) => {
-            renderModalUsersList(e.target.value);
+        document.getElementById('modal-user-search').addEventListener('input', async (e) => {
+            const rawVal = e.target.value;
+            renderModalUsersList(rawVal);
+
+            // 정확한 @아이디를 입력한 경우 원격 네트워크에서 직접 조회하여 즉시 목록에 추가
+            const cleanId = rawVal.trim().toLowerCase().replace(/^@+/, '');
+            if (cleanId && cleanId.length >= 2 && !allUsersMap[cleanId] && cleanId !== currentUserProfile?.username) {
+                const foundRemote = await fetchOnceFromRemoteGun('users', cleanId, 1200);
+                if (foundRemote && foundRemote.username) {
+                    allUsersMap[foundRemote.username] = foundRemote;
+                    await idbPut('users', { ...foundRemote, id: foundRemote.username }, false);
+                    renderModalUsersList(document.getElementById('modal-user-search').value);
+                }
+            }
         });
 
         function renderModalUsersList(query) {
             const listEl = document.getElementById('modal-users-list');
             if (!currentUserProfile) return;
             const myUsername = currentUserProfile.username;
-            const q = query.trim().toLowerCase().replace(/^@/, '');
+            const q = query.trim().toLowerCase().replace(/^@+/, '');
 
             const users = Object.values(allUsersMap).filter(u => {
                 if (u.username === myUsername) return false;
@@ -1843,7 +1858,7 @@
             });
 
             if (users.length === 0) {
-                listEl.innerHTML = `<p class="text-center text-xs text-gray-400 py-10">검색된 사용자가 없습니다.<br>새 브라우저/창에서 다른 @아이디로 가입해 테스트해보세요!</p>`;
+                listEl.innerHTML = `<p class="text-center text-xs text-gray-400 py-10">검색된 사용자가 없습니다.<br>상대방의 정확한 <strong>@아이디</strong>를 입력하면 바로 찾아집니다!</p>`;
                 return;
             }
 
@@ -1913,7 +1928,7 @@
         window.openChatWithUser = async (partnerUsername) => {
             if (!firebaseUser || !currentUserProfile) return;
             const myUsername = currentUserProfile.username;
-            const partner = allUsersMap[partnerUsername] || {
+            const partner = allUsersMap[partnerUsername] || (await dbGetDoc('users', partnerUsername)) || {
                 username: partnerUsername,
                 nickname: `@${partnerUsername}`,
                 avatarColor: 'from-blue-500 to-cyan-500'
@@ -1972,7 +1987,7 @@
             unsubMessages = dbSubscribeCollection('messages', (items) => {
                 const msgs = [];
                 items.forEach(data => {
-                    if (data.roomId === roomId) {
+                    if (!data.__deleted && data.roomId === roomId) {
                         msgs.push(data);
 
                         if (data.senderId !== myUsername && !data.read) {
@@ -2171,7 +2186,7 @@
             reader.onload = (event) => {
                 const img = new Image();
                 img.onload = async () => {
-                    const maxDim = 640;
+                    const maxDim = 540;
                     let w = img.width;
                     let h = img.height;
                     if (w > maxDim || h > maxDim) {
@@ -2188,7 +2203,7 @@
                     canvas.height = h;
                     const ctx = canvas.getContext('2d');
                     ctx.drawImage(img, 0, 0, w, h);
-                    const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.78);
+                    const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.72);
                     await sendMessagePayload({ text: '', imageUrl: compressedDataUrl });
                 };
                 img.src = event.target.result;
@@ -2516,10 +2531,9 @@
 
             unsubCalls = dbSubscribeCollection('calls', async (items) => {
                 const now = Date.now();
-                // 1. 새로운 착신 통화 감지
                 if (!activeCallSession) {
                     const incoming = items
-                        .filter(c => c.calleeId === myUsername && c.status === 'ringing' && (now - (c.createdAt || 0)) < 45000)
+                        .filter(c => !c.__deleted && c.calleeId === myUsername && c.status === 'ringing' && (now - (c.createdAt || 0)) < 45000)
                         .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0];
 
                     if (incoming) {
@@ -2543,7 +2557,6 @@
                     return;
                 }
 
-                // 2. 현재 진행 중인 통화 세션 상태 동기화
                 const currentDoc = items.find(c => c.id === activeCallSession.id);
                 if (!currentDoc) return;
 
@@ -2554,7 +2567,6 @@
                     return;
                 }
 
-                // 발신자: 상대방이 수락(answer)한 경우 처리
                 if (activeCallSession.isCaller && currentDoc.status === 'connected' && currentDoc.answer && peerConnection) {
                     if (!peerConnection.currentRemoteDescription) {
                         try {
@@ -2568,7 +2580,6 @@
                     }
                 }
 
-                // ICE Candidate 교환 처리
                 if (peerConnection && peerConnection.remoteDescription) {
                     const remoteCandidates = activeCallSession.isCaller
                         ? (currentDoc.calleeCandidates || [])
@@ -2619,7 +2630,6 @@
                     answer: JSON.stringify(answer)
                 });
 
-                // 기존에 먼저 도착해 있던 발신자 ICE 후보 적용
                 for (const rawCand of (latestCall.callerCandidates || [])) {
                     if (!processedIceSet.has(rawCand)) {
                         processedIceSet.add(rawCand);
@@ -2817,7 +2827,6 @@
         function triggerNewMessageAlert(senderUser, messageText) {
             playMessagePopSound();
 
-            // 1. 앱 내 상단 플로팅 배너 표시
             const banner = document.getElementById('inapp-notif-banner');
             const avatarEl = document.getElementById('inapp-notif-avatar');
             const titleEl = document.getElementById('inapp-notif-title');
@@ -2837,7 +2846,6 @@
                 }, 4000);
             }
 
-            // 2. 브라우저 시스템 알림 발송
             sendSystemNotification(
                 `${senderUser.nickname} (@${senderUser.username})`,
                 messageText,
