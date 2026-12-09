@@ -1,0 +1,2675 @@
+```html
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>다이렉트 - 실시간 1:1 메시지</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+                    }
+                }
+            }
+        };
+    </script>
+    <!-- Google Fonts: Inter & Grand Hotel -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Grand+Hotel&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        .insta-logo {
+            font-family: 'Grand Hotel', cursive;
+        }
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(156, 163, 175, 0.35);
+            border-radius: 9999px;
+        }
+        @keyframes heartPop {
+            0% { transform: scale(0.4); opacity: 0; }
+            50% { transform: scale(1.25); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-heart-pop {
+            animation: heartPop 0.28s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        @keyframes sheetUp {
+            from { transform: translateY(100%); opacity: 0.7; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .animate-sheet-up {
+            animation: sheetUp 0.22s ease-out forwards;
+        }
+        .bubble-noselect {
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        @keyframes typingBounce {
+            0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+            40% { transform: scale(1); opacity: 1; }
+        }
+        .typing-dot {
+            animation: typingBounce 1.2s infinite ease-in-out both;
+        }
+        .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+        .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+    </style>
+</head>
+<body class="bg-gray-100 dark:bg-zinc-950 text-gray-900 dark:text-gray-100 min-h-screen flex items-center justify-center sm:p-4 transition-colors duration-200">
+
+    <!-- 중앙 정렬 카드형 앱 컨테이너 -->
+    <div id="app-shell" class="w-full sm:max-w-[430px] h-[100dvh] sm:h-[780px] bg-white dark:bg-zinc-900 sm:rounded-3xl sm:shadow-2xl sm:border border-gray-200 dark:border-zinc-800 flex flex-col overflow-hidden relative">
+
+        <!-- 전역 알림 토스트 메시지 -->
+        <div id="toast-box" class="hidden fixed top-5 left-1/2 -translate-x-1/2 z-50 bg-zinc-900/90 dark:bg-white/95 text-white dark:text-zinc-900 text-xs font-medium px-4 py-2.5 rounded-full shadow-lg backdrop-blur-md transition-all">
+        </div>
+
+        <!-- =====================================================================
+             [VIEW 1] 로그인 & 회원가입 화면 (Auth View)
+             ===================================================================== -->
+        <div id="auth-view" class="flex-1 flex flex-col justify-between p-6 overflow-y-auto">
+            <div class="flex justify-end">
+                <button type="button" onclick="toggleDarkMode()" class="p-2.5 rounded-full bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-zinc-700 transition" title="테마 전환">
+                    <i class="fa-solid fa-moon dark:hidden"></i>
+                    <i class="fa-solid fa-sun hidden dark:inline text-amber-400"></i>
+                </button>
+            </div>
+
+            <div class="my-auto w-full max-w-sm mx-auto">
+                <div class="text-center mb-6">
+                    <h1 class="text-4xl font-extrabold tracking-tight bg-gradient-to-tr from-amber-500 via-pink-500 to-purple-600 bg-clip-text text-transparent pb-1">다이렉트</h1>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">어느 기기에서든 내 아이디로 실시간 1:1 메시지</p>
+                </div>
+
+                <!-- 저장된 계정 빠른 로그인 영역 -->
+                <div id="saved-accounts-box" class="hidden mb-5 p-3 rounded-2xl bg-gray-50 dark:bg-zinc-800/70 border border-gray-200/80 dark:border-zinc-700/80">
+                    <p class="text-[11px] font-semibold text-gray-500 dark:text-gray-400 mb-2 px-1">저장된 계정으로 빠른 로그인</p>
+                    <div id="saved-accounts-list" class="space-y-1.5"></div>
+                </div>
+
+                <!-- 로그인 폼 -->
+                <form id="login-form" class="space-y-3" autocomplete="on">
+                    <div>
+                        <div class="relative">
+                            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm font-medium">@</span>
+                            <input type="text" id="login-username" name="username" autocomplete="username" required placeholder="사용자 아이디 (예: minsu)"
+                                class="w-full pl-8 pr-3.5 py-3 rounded-xl bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-sm focus:outline-none focus:border-blue-500 transition">
+                        </div>
+                    </div>
+                    <div>
+                        <input type="password" id="login-password" name="password" autocomplete="current-password" required placeholder="비밀번호"
+                            class="w-full px-3.5 py-3 rounded-xl bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-sm focus:outline-none focus:border-blue-500 transition">
+                    </div>
+                    <button type="submit" id="login-btn"
+                        class="w-full py-3 rounded-xl bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white font-semibold text-sm shadow-md shadow-blue-500/20 transition active:scale-[0.99]">
+                        로그인
+                    </button>
+                </form>
+
+                <!-- 회원가입 폼 -->
+                <form id="signup-form" class="space-y-3 hidden" autocomplete="on">
+                    <div>
+                        <div class="relative">
+                            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm font-medium">@</span>
+                            <input type="text" id="signup-username" name="username" autocomplete="username" required placeholder="사용자 아이디 (영문/숫자/밑줄)"
+                                class="w-full pl-8 pr-3.5 py-2.5 rounded-xl bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-sm focus:outline-none focus:border-blue-500 transition">
+                        </div>
+                        <p class="text-[11px] text-gray-400 mt-1 ml-1">다른 기기에서도 이 @아이디로 대화 내역이 동기화됩니다.</p>
+                    </div>
+                    <div>
+                        <input type="text" id="signup-nickname" required placeholder="표시 이름 (닉네임, 예: 김민수)"
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-sm focus:outline-none focus:border-blue-500 transition">
+                    </div>
+                    <div>
+                        <input type="password" id="signup-password" name="new-password" autocomplete="new-password" required minlength="4" placeholder="비밀번호 (4자 이상)"
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-sm focus:outline-none focus:border-blue-500 transition">
+                    </div>
+                    <div>
+                        <input type="email" id="signup-email" placeholder="복구용 이메일 (선택사항)"
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-sm focus:outline-none focus:border-blue-500 transition">
+                    </div>
+
+                    <div class="pt-1">
+                        <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-2">프로필 아바타 컬러 (가입 후 사진 변경 가능)</label>
+                        <div class="flex items-center justify-between gap-2" id="avatar-color-picker">
+                            <button type="button" data-color="from-pink-500 to-rose-500" class="color-opt w-9 h-9 rounded-full bg-gradient-to-tr from-pink-500 to-rose-500 ring-2 ring-offset-2 ring-blue-500 dark:ring-offset-zinc-900 transition"></button>
+                            <button type="button" data-color="from-purple-500 to-indigo-600" class="color-opt w-9 h-9 rounded-full bg-gradient-to-tr from-purple-500 to-indigo-600 transition"></button>
+                            <button type="button" data-color="from-blue-500 to-cyan-500" class="color-opt w-9 h-9 rounded-full bg-gradient-to-tr from-blue-500 to-cyan-500 transition"></button>
+                            <button type="button" data-color="from-emerald-400 to-teal-600" class="color-opt w-9 h-9 rounded-full bg-gradient-to-tr from-emerald-400 to-teal-600 transition"></button>
+                            <button type="button" data-color="from-amber-400 to-orange-500" class="color-opt w-9 h-9 rounded-full bg-gradient-to-tr from-amber-400 to-orange-500 transition"></button>
+                            <button type="button" data-color="from-zinc-700 to-zinc-900" class="color-opt w-9 h-9 rounded-full bg-gradient-to-tr from-zinc-700 to-zinc-900 transition"></button>
+                        </div>
+                    </div>
+
+                    <div class="pt-1">
+                        <label class="flex items-center justify-between gap-2 text-xs text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-zinc-800/80 px-3 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-700 cursor-pointer">
+                            <span class="flex items-center gap-2">
+                                <input type="checkbox" id="signup-privacy-agree" required class="w-4 h-4 rounded text-blue-500 focus:ring-blue-500">
+                                <span><strong class="text-blue-500">[필수]</strong> 개인정보처리방침 동의</span>
+                            </span>
+                            <button type="button" onclick="openPrivacyModal()" class="text-[11px] font-semibold text-gray-500 dark:text-gray-400 underline hover:text-blue-500">내용 보기</button>
+                        </label>
+                    </div>
+
+                    <button type="submit" id="signup-btn"
+                        class="w-full py-3 rounded-xl bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-600 hover:opacity-95 text-white font-semibold text-sm shadow-md transition active:scale-[0.99]">
+                        가입하고 시작하기
+                    </button>
+                </form>
+
+                <div class="mt-6 text-center text-xs text-gray-500 dark:text-gray-400">
+                    <span id="auth-toggle-text">계정이 없으신가요? <button type="button" onclick="toggleAuthMode()" class="text-blue-500 font-semibold hover:underline ml-1">회원가입</button></span>
+                </div>
+            </div>
+
+            <div class="text-center text-[11px] text-gray-400 space-y-1">
+                <p>다이렉트 실시간 메신저 · 다중 기기 동기화 지원</p>
+                <p>
+                    <button type="button" onclick="openPrivacyModal()" class="underline hover:text-gray-600 dark:hover:text-gray-200 transition">개인정보처리방침</button>
+                </p>
+            </div>
+        </div>
+
+        <!-- =====================================================================
+             [VIEW 2] DM 인박스 & 유저 검색 화면 (Inbox View)
+             ===================================================================== -->
+        <div id="inbox-view" class="hidden flex-1 flex flex-col overflow-hidden">
+            <header class="px-4 py-3.5 border-b border-gray-100 dark:border-zinc-800 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <button type="button" onclick="openMyPage()" id="my-avatar-badge" class="w-9 h-9 rounded-full bg-gradient-to-tr from-pink-500 to-purple-600 flex items-center justify-center text-white font-bold text-sm shadow-sm hover:opacity-90 transition overflow-hidden" title="마이페이지">
+                        U
+                    </button>
+                    <button type="button" id="account-switcher-trigger" onclick="openAccountSwitcherModal()" class="text-left group py-1 px-1.5 -ml-1 rounded-xl hover:bg-gray-100/80 dark:hover:bg-zinc-800/80 cursor-pointer transition">
+                        <div class="flex items-center gap-1.5">
+                            <h2 id="my-username-header" class="font-bold text-base tracking-tight leading-none group-hover:text-blue-500 transition">@username</h2>
+                            <i class="fa-solid fa-chevron-down text-[11px] text-gray-500 group-hover:text-blue-500 transition"></i>
+                        </div>
+                        <p id="my-nickname-sub" class="text-[11px] text-gray-400 mt-0.5">내 닉네임</p>
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-1">
+                    <button type="button" onclick="openMyPage()" class="p-2.5 rounded-full hover:bg-gray-100 dark:hover:bg-zinc-800 text-gray-700 dark:text-gray-200 transition" title="마이페이지 (프로필/프사 변경)">
+                        <i class="fa-regular fa-user text-lg"></i>
+                    </button>
+                    <button type="button" onclick="openUserSearchModal()" class="p-2.5 rounded-full hover:bg-gray-100 dark:hover:bg-zinc-800 text-gray-700 dark:text-gray-200 transition" title="새 메시지">
+                        <i class="fa-regular fa-pen-to-square text-lg"></i>
+                    </button>
+                    <button type="button" onclick="toggleDarkMode()" class="p-2.5 rounded-full hover:bg-gray-100 dark:hover:bg-zinc-800 text-gray-600 dark:text-gray-300 transition" title="테마 전환">
+                        <i class="fa-solid fa-moon dark:hidden"></i>
+                        <i class="fa-solid fa-sun hidden dark:inline text-amber-400"></i>
+                    </button>
+                </div>
+            </header>
+
+            <div class="px-4 py-2.5 shrink-0">
+                <div class="relative">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
+                    <input type="text" id="inbox-search-input" placeholder="대화 또는 @사용자 검색"
+                        class="w-full pl-9 pr-4 py-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 transition">
+                </div>
+            </div>
+
+            <div class="px-4 py-2 border-b border-gray-100 dark:border-zinc-800/80 shrink-0">
+                <p class="text-[11px] font-semibold text-gray-400 mb-2">가입된 친구 · 탭하여 대화 시작</p>
+                <div id="quick-users-bar" class="flex items-center gap-3 overflow-x-auto pb-1">
+                </div>
+            </div>
+
+            <div class="px-4 pt-3 pb-1 flex items-center justify-between shrink-0">
+                <span class="text-sm font-bold">메시지</span>
+                <button type="button" onclick="openUserSearchModal()" class="text-xs font-semibold text-blue-500 hover:underline">+ 새 채팅</button>
+            </div>
+
+            <div id="chat-rooms-list" class="flex-1 overflow-y-auto px-2 py-1 space-y-0.5">
+            </div>
+        </div>
+
+        <!-- =====================================================================
+             [VIEW 3] 다이렉트 실시간 1:1 채팅창 (Chat View)
+             ===================================================================== -->
+        <div id="chat-view" class="hidden flex-1 flex flex-col overflow-hidden">
+            <header class="px-3 py-3 border-b border-gray-100 dark:border-zinc-800 flex items-center justify-between shrink-0 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md">
+                <div class="flex items-center gap-2.5">
+                    <button type="button" onclick="closeChatRoom()" class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-zinc-800 transition">
+                        <i class="fa-solid fa-arrow-left text-base"></i>
+                    </button>
+                    <div class="relative">
+                        <div id="chat-partner-avatar" class="w-9 h-9 rounded-full bg-gradient-to-tr from-blue-500 to-cyan-500 flex items-center justify-center text-white font-bold text-sm overflow-hidden">
+                            P
+                        </div>
+                        <span id="chat-partner-online-dot" class="hidden absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white dark:border-zinc-900"></span>
+                    </div>
+                    <div>
+                        <h3 id="chat-partner-nickname" class="font-bold text-sm leading-tight">상대방 닉네임</h3>
+                        <p id="chat-partner-username" class="text-[11px] text-gray-400">@partner</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-1 text-gray-700 dark:text-gray-200">
+                    <button type="button" onclick="startCall('audio')" class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-zinc-800 transition" title="음성 통화">
+                        <i class="fa-solid fa-phone text-base"></i>
+                    </button>
+                    <button type="button" onclick="startCall('video')" class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-zinc-800 transition" title="영상 통화">
+                        <i class="fa-solid fa-video text-base"></i>
+                    </button>
+                </div>
+            </header>
+
+            <div id="messages-container" class="flex-1 overflow-y-auto px-4 py-4 space-y-2.5 flex flex-col">
+                <div id="chat-partner-intro" class="text-center py-6 mb-2">
+                    <div id="intro-avatar" class="w-16 h-16 mx-auto mb-2.5 rounded-full bg-gradient-to-tr from-pink-500 to-purple-600 flex items-center justify-center text-white font-bold text-2xl shadow-md overflow-hidden">
+                        P
+                    </div>
+                    <h4 id="intro-nickname" class="font-bold text-base">상대방</h4>
+                    <p id="intro-username" class="text-xs text-gray-400">@username · 다이렉트</p>
+                </div>
+
+                <div id="messages-list" class="space-y-2.5 flex flex-col"></div>
+
+                <div id="typing-indicator" class="hidden flex items-center gap-2 pt-1">
+                    <div class="px-3.5 py-2.5 rounded-2xl rounded-bl-sm bg-gray-100 dark:bg-zinc-800 inline-flex items-center gap-1">
+                        <span class="w-1.5 h-1.5 rounded-full bg-gray-400 typing-dot"></span>
+                        <span class="w-1.5 h-1.5 rounded-full bg-gray-400 typing-dot"></span>
+                        <span class="w-1.5 h-1.5 rounded-full bg-gray-400 typing-dot"></span>
+                    </div>
+                    <span id="typing-indicator-text" class="text-[11px] text-gray-400">입력 중...</span>
+                </div>
+            </div>
+
+            <div id="reply-preview-bar" class="hidden px-4 py-2 bg-gray-50 dark:bg-zinc-800/90 border-t border-gray-100 dark:border-zinc-800 flex items-center justify-between text-xs shrink-0">
+                <div class="min-w-0 pr-2 border-l-2 border-blue-500 pl-2.5">
+                    <p id="reply-preview-sender" class="font-semibold text-blue-500 truncate">상대방에게 답장</p>
+                    <p id="reply-preview-text" class="text-gray-500 dark:text-gray-400 truncate mt-0.5">원본 메시지 내용</p>
+                </div>
+                <button type="button" onclick="cancelReply()" class="p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- 하단 메시지 입력창 (사진 첨부 + 텍스트 + 종이비행기 전송 버튼) -->
+            <div class="p-3 border-t border-gray-100 dark:border-zinc-800 bg-white dark:bg-zinc-900 shrink-0">
+                <input type="file" id="chat-image-file" accept="image/*" class="hidden">
+                <form id="message-form" class="w-full flex items-center gap-1.5 bg-gray-100 dark:bg-zinc-800 rounded-full pl-3 pr-1.5 py-1.5 border border-transparent focus-within:border-gray-300 dark:focus-within:border-zinc-700 transition">
+                    <button type="button" onclick="triggerChatImageInput()" class="shrink-0 text-gray-500 dark:text-gray-300 hover:text-blue-500 transition p-1.5" title="사진 보내기">
+                        <i class="fa-regular fa-image text-base"></i>
+                    </button>
+                    <input type="text" id="message-input" autocomplete="off" placeholder="메시지 보내기..."
+                        class="flex-1 min-w-0 bg-transparent text-sm py-1.5 focus:outline-none">
+                    <button type="submit" id="send-btn" class="shrink-0 w-9 h-9 rounded-full bg-gradient-to-tr from-blue-500 to-indigo-600 text-white flex items-center justify-center shadow-sm hover:opacity-90 active:scale-95 transition" title="전송">
+                        <i class="fa-solid fa-paper-plane text-xs -ml-0.5"></i>
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- =====================================================================
+             [VIEW 4] 마이페이지 & 프로필 사진(프사) 변경 화면 (MyPage View)
+             ===================================================================== -->
+        <div id="mypage-view" class="hidden flex-1 flex flex-col overflow-hidden">
+            <header class="px-3 py-3.5 border-b border-gray-100 dark:border-zinc-800 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="closeMyPage()" class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-zinc-800 transition">
+                        <i class="fa-solid fa-arrow-left text-base"></i>
+                    </button>
+                    <h3 class="font-bold text-base">마이페이지 · 프로필 편집</h3>
+                </div>
+                <button type="button" onclick="saveMyProfileChanges()" id="save-profile-btn" class="text-sm font-bold text-blue-500 hover:text-blue-600 px-2.5 py-1 rounded-lg">
+                    완료
+                </button>
+            </header>
+
+            <div class="flex-1 overflow-y-auto p-5 space-y-6">
+                <div class="flex flex-col items-center text-center">
+                    <input type="file" id="mypage-avatar-file" accept="image/*" class="hidden">
+
+                    <div onclick="triggerAvatarFileInput()" class="relative group cursor-pointer" title="클릭하여 내 사진 선택">
+                        <div id="mypage-avatar-preview" class="w-24 h-24 rounded-full bg-gradient-to-tr from-pink-500 to-rose-500 flex items-center justify-center text-white font-bold text-4xl shadow-lg overflow-hidden transition-all border-2 border-white dark:border-zinc-800">
+                            U
+                        </div>
+                        <span class="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-blue-500 text-white flex items-center justify-center shadow-md border-2 border-white dark:border-zinc-900 group-hover:scale-105 transition">
+                            <i class="fa-solid fa-camera text-xs"></i>
+                        </span>
+                    </div>
+
+                    <p id="mypage-username-label" class="font-bold text-sm mt-3">@username</p>
+
+                    <div class="flex items-center gap-2 mt-2.5">
+                        <button type="button" onclick="triggerAvatarFileInput()" class="px-3.5 py-1.5 rounded-full bg-blue-500 hover:bg-blue-600 text-white text-xs font-semibold shadow-sm transition flex items-center gap-1.5">
+                            <i class="fa-regular fa-image"></i> 내 사진 업로드
+                        </button>
+                        <button type="button" id="mypage-remove-photo-btn" onclick="removeUploadedAvatarPhoto()" class="hidden px-3 py-1.5 rounded-full bg-gray-100 dark:bg-zinc-800 hover:bg-red-50 dark:hover:bg-red-950/40 text-gray-600 dark:text-gray-300 hover:text-red-500 text-xs font-semibold transition">
+                            사진 제거
+                        </button>
+                    </div>
+                    <p class="text-[11px] text-gray-400 mt-1.5">사진을 업로드하거나 아래 기본 이모지/배경색을 선택하세요</p>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-gray-500 dark:text-gray-400 mb-2">기본 프사 아이콘 선택</label>
+                    <div id="mypage-icon-picker" class="grid grid-cols-6 gap-2">
+                        <button type="button" data-icon="" class="icon-opt py-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-xs font-bold hover:bg-gray-200 dark:hover:bg-zinc-700 transition">이니셜</button>
+                        <button type="button" data-icon="😎" class="icon-opt py-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-lg hover:bg-gray-200 dark:hover:bg-zinc-700 transition">😎</button>
+                        <button type="button" data-icon="🐱" class="icon-opt py-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-lg hover:bg-gray-200 dark:hover:bg-zinc-700 transition">🐱</button>
+                        <button type="button" data-icon="🐶" class="icon-opt py-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-lg hover:bg-gray-200 dark:hover:bg-zinc-700 transition">🐶</button>
+                        <button type="button" data-icon="🦊" class="icon-opt py-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-lg hover:bg-gray-200 dark:hover:bg-zinc-700 transition">🦊</button>
+                        <button type="button" data-icon="🐰" class="icon-opt py-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-lg hover:bg-gray-200 dark:hover:bg-zinc-700 transition">🐰</button>
+                        <button type="button" data-icon="🌟" class="icon-opt py-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-lg hover:bg-gray-200 dark:hover:bg-zinc-700 transition">🌟</button>
+                        <button type="button" data-icon="🔥" class="icon-opt py-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-lg hover:bg-gray-200 dark:hover:bg-zinc-700 transition">🔥</button>
+                        <button type="button" data-icon="💜" class="icon-opt py-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-lg hover:bg-gray-200 dark:hover:bg-zinc-700 transition">💜</button>
+                        <button type="button" data-icon="🌸" class="icon-opt py-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-lg hover:bg-gray-200 dark:hover:bg-zinc-700 transition">🌸</button>
+                        <button type="button" data-icon="🚀" class="icon-opt py-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-lg hover:bg-gray-200 dark:hover:bg-zinc-700 transition">🚀</button>
+                        <button type="button" data-icon="🎮" class="icon-opt py-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-lg hover:bg-gray-200 dark:hover:bg-zinc-700 transition">🎮</button>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-gray-500 dark:text-gray-400 mb-2">아바타 배경 컬러</label>
+                    <div id="mypage-color-picker" class="flex items-center justify-between gap-2">
+                        <button type="button" data-color="from-pink-500 to-rose-500" class="mp-color-opt w-10 h-10 rounded-full bg-gradient-to-tr from-pink-500 to-rose-500 transition"></button>
+                        <button type="button" data-color="from-purple-500 to-indigo-600" class="mp-color-opt w-10 h-10 rounded-full bg-gradient-to-tr from-purple-500 to-indigo-600 transition"></button>
+                        <button type="button" data-color="from-blue-500 to-cyan-500" class="mp-color-opt w-10 h-10 rounded-full bg-gradient-to-tr from-blue-500 to-cyan-500 transition"></button>
+                        <button type="button" data-color="from-emerald-400 to-teal-600" class="mp-color-opt w-10 h-10 rounded-full bg-gradient-to-tr from-emerald-400 to-teal-600 transition"></button>
+                        <button type="button" data-color="from-amber-400 to-orange-500" class="mp-color-opt w-10 h-10 rounded-full bg-gradient-to-tr from-amber-400 to-orange-500 transition"></button>
+                        <button type="button" data-color="from-zinc-700 to-zinc-900" class="mp-color-opt w-10 h-10 rounded-full bg-gradient-to-tr from-zinc-700 to-zinc-900 transition"></button>
+                    </div>
+                </div>
+
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1">표시 이름 (닉네임)</label>
+                        <input type="text" id="mypage-nickname-input" placeholder="닉네임 입력"
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-sm focus:outline-none focus:border-blue-500 transition">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1">상태 메시지 / 소개</label>
+                        <input type="text" id="mypage-bio-input" maxlength="60" placeholder="상태 메시지를 입력하세요 (최대 60자)"
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-sm focus:outline-none focus:border-blue-500 transition">
+                    </div>
+                </div>
+
+                <div class="pt-3 border-t border-gray-100 dark:border-zinc-800 space-y-2">
+                    <button type="button" onclick="handleLogout()" class="w-full py-2.5 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-gray-200 font-semibold text-xs hover:bg-gray-200 dark:hover:bg-zinc-700 transition">
+                        현재 계정 로그아웃
+                    </button>
+                    <button type="button" onclick="openDeleteAccountModal()" class="w-full py-2.5 rounded-xl bg-red-50 dark:bg-red-950/30 text-red-500 font-semibold text-xs hover:bg-red-100 dark:hover:bg-red-950/50 transition">
+                        계정 삭제
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- =====================================================================
+             [MODAL 1] 새 채팅 시작 - 사용자 검색 모달
+             ===================================================================== -->
+        <div id="user-search-modal" class="hidden absolute inset-0 z-40 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+            <div class="bg-white dark:bg-zinc-900 w-full h-[85%] sm:h-[560px] rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden shadow-2xl border border-gray-200 dark:border-zinc-800">
+                <div class="px-4 py-3.5 border-b border-gray-100 dark:border-zinc-800 flex items-center justify-between">
+                    <button type="button" onclick="closeUserSearchModal()" class="text-sm text-gray-500 hover:text-gray-800 dark:hover:text-gray-200">취소</button>
+                    <h3 class="font-bold text-sm">새로운 메시지</h3>
+                    <div class="w-8"></div>
+                </div>
+                <div class="px-4 py-2.5 border-b border-gray-100 dark:border-zinc-800 flex items-center gap-2">
+                    <span class="text-sm font-semibold text-gray-500">받는 사람:</span>
+                    <input type="text" id="modal-user-search" placeholder="@아이디 또는 닉네임 검색..."
+                        class="flex-1 bg-transparent text-sm focus:outline-none">
+                </div>
+                <div id="modal-users-list" class="flex-1 overflow-y-auto p-2 space-y-1">
+                </div>
+            </div>
+        </div>
+
+        <!-- =====================================================================
+             [MODAL 2] 상단 @아이디 클릭 시 계정 전환 / 계정 생성 바텀시트
+             ===================================================================== -->
+        <div id="account-switcher-modal" class="hidden absolute inset-0 z-40 bg-black/50 backdrop-blur-xs flex items-end justify-center" onclick="if(event.target===this) closeAccountSwitcherModal()">
+            <div class="bg-white dark:bg-zinc-900 w-full rounded-t-3xl p-4 pb-6 shadow-2xl border-t border-gray-200 dark:border-zinc-800 animate-sheet-up">
+                <div class="w-10 h-1 bg-gray-300 dark:bg-zinc-700 rounded-full mx-auto mb-4"></div>
+                <h3 class="text-center font-bold text-sm mb-3">계정 전환 및 관리</h3>
+
+                <div id="switcher-accounts-list" class="space-y-1.5 max-h-48 overflow-y-auto mb-3"></div>
+
+                <div class="border-t border-gray-100 dark:border-zinc-800 pt-2 space-y-1">
+                    <button type="button" onclick="switchToAuthAction('login')" class="w-full p-3 rounded-xl flex items-center gap-3 hover:bg-gray-50 dark:hover:bg-zinc-800 transition text-left">
+                        <span class="w-9 h-9 rounded-full bg-gray-100 dark:bg-zinc-800 flex items-center justify-center text-gray-700 dark:text-gray-200">
+                            <i class="fa-solid fa-right-to-bracket text-sm"></i>
+                        </span>
+                        <div>
+                            <p class="text-sm font-semibold">기존 아이디로 로그인</p>
+                            <p class="text-[11px] text-gray-400">다른 @아이디로 로그인하여 동기화</p>
+                        </div>
+                    </button>
+                    <button type="button" onclick="switchToAuthAction('signup')" class="w-full p-3 rounded-xl flex items-center gap-3 hover:bg-gray-50 dark:hover:bg-zinc-800 transition text-left">
+                        <span class="w-9 h-9 rounded-full bg-blue-50 dark:bg-blue-950/50 flex items-center justify-center text-blue-500">
+                            <i class="fa-solid fa-plus text-sm"></i>
+                        </span>
+                        <div>
+                            <p class="text-sm font-semibold text-blue-500">새 계정 생성</p>
+                            <p class="text-[11px] text-gray-400">새로운 @아이디 만들기</p>
+                        </div>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- =====================================================================
+             [MODAL 3] 로그인 정보 저장 확인 모달
+             ===================================================================== -->
+        <div id="save-login-modal" class="hidden absolute inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-5">
+            <div class="bg-white dark:bg-zinc-900 w-full max-w-[320px] rounded-3xl p-5 text-center shadow-2xl border border-gray-200 dark:border-zinc-800">
+                <div id="save-modal-avatar" class="w-16 h-16 mx-auto rounded-full bg-gradient-to-tr from-pink-500 to-purple-600 flex items-center justify-center text-white font-bold text-2xl shadow-md overflow-hidden">
+                    U
+                </div>
+                <h3 class="font-bold text-base mt-3">로그인 정보를 저장하시겠습니까?</h3>
+                <p id="save-modal-desc" class="text-xs text-gray-500 dark:text-gray-400 mt-1.5 leading-relaxed">
+                    다음에 <span id="save-modal-username" class="font-semibold text-gray-800 dark:text-gray-200">@username</span> 계정으로 비밀번호 입력 없이 빠르게 전환할 수 있습니다.
+                </p>
+                <div class="mt-4 space-y-2">
+                    <button type="button" onclick="confirmSaveLoginInfo(true)" class="w-full py-2.5 rounded-xl bg-blue-500 hover:bg-blue-600 text-white font-semibold text-xs shadow-sm transition">
+                        정보 저장
+                    </button>
+                    <button type="button" onclick="confirmSaveLoginInfo(false)" class="w-full py-2.5 rounded-xl bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 text-gray-600 dark:text-gray-300 font-semibold text-xs transition">
+                        나중에 하기
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- =====================================================================
+             [MODAL 4] 개인정보처리방침 전문 모달
+             ===================================================================== -->
+        <div id="privacy-modal" class="hidden absolute inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+            <div class="bg-white dark:bg-zinc-900 w-full h-[85%] sm:h-[580px] rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden shadow-2xl border border-gray-200 dark:border-zinc-800">
+                <div class="px-4 py-3.5 border-b border-gray-100 dark:border-zinc-800 flex items-center justify-between shrink-0">
+                    <h3 class="font-bold text-sm">개인정보처리방침</h3>
+                    <button type="button" onclick="closePrivacyModal()" class="p-1.5 rounded-full hover:bg-gray-100 dark:hover:bg-zinc-800 text-gray-500 transition">
+                        <i class="fa-solid fa-xmark text-base"></i>
+                    </button>
+                </div>
+                <div class="flex-1 overflow-y-auto p-4 text-xs text-gray-600 dark:text-gray-300 space-y-3.5 leading-relaxed">
+                    <p class="text-[11px] text-gray-400">시행일자: 2026년 1월 1일 · 다이렉트 서비스 운영팀</p>
+                    <div>
+                        <h4 class="font-bold text-gray-900 dark:text-gray-100 mb-1">1. 수집하는 개인정보 항목</h4>
+                        <p>다이렉트는 회원가입, 다중 기기 동기화 및 실시간 1:1 메시지 서비스 제공을 위해 아래와 같은 최소한의 정보를 수집합니다.</p>
+                        <ul class="list-disc pl-4 mt-1 space-y-0.5">
+                            <li><strong>필수 항목:</strong> 사용자 아이디(@username), 표시 이름(닉네임), 암호화된 비밀번호(SHA-256 단방향 해시)</li>
+                            <li><strong>선택 항목:</strong> 복구용 이메일 주소, 프로필 사진 및 아바타 색상 설정, 상태 메시지</li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-gray-900 dark:text-gray-100 mb-1">2. 개인정보의 수집 및 이용 목적</h4>
+                        <ul class="list-disc pl-4 space-y-0.5">
+                            <li>회원 식별 및 여러 기기(PC·모바일) 간 계정·대화 내역 실시간 동기화</li>
+                            <li>사용자 검색을 통한 1:1 다이렉트 메시지 송수신 및 읽음 상태 표시</li>
+                            <li>부정 이용 방지 및 서비스 안정성 유지</li>
+                        </ul>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-gray-900 dark:text-gray-100 mb-1">3. 개인정보의 보관 및 파기</h4>
+                        <p>비밀번호는 원문을 알 수 없도록 단방향 암호화(해시) 처리되어 저장됩니다. 이용자가 회원 탈퇴 또는 데이터 삭제를 요청하는 경우 해당 계정 정보 및 대화 데이터는 지체 없이 파기됩니다.</p>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-gray-900 dark:text-gray-100 mb-1">4. 제3자 제공 및 위탁</h4>
+                        <p>회사의 사전 동의 없이 이용자의 개인정보를 외부에 판매하거나 제3자에게 제공하지 않습니다. 단, 실시간 메시지 동기화 인프라 제공을 위해 클라우드 데이터베이스(Google Firebase / 브라우저 동기화 스토리지)를 사용합니다.</p>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-gray-900 dark:text-gray-100 mb-1">5. 이용자의 권리</h4>
+                        <p>이용자는 언제든지 자신의 프로필 정보를 열람·수정하거나 로그아웃 및 계정 삭제를 통해 개인정보 처리 정지를 요구할 수 있습니다.</p>
+                    </div>
+                </div>
+                <div class="p-3.5 border-t border-gray-100 dark:border-zinc-800 shrink-0">
+                    <button type="button" onclick="acceptPrivacyPolicy()" class="w-full py-2.5 rounded-xl bg-blue-500 hover:bg-blue-600 text-white font-semibold text-xs transition">
+                        확인 및 동의하기
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- =====================================================================
+             [MODAL 5] 계정 삭제 비밀번호 확인 모달
+             ===================================================================== -->
+        <div id="delete-account-modal" class="hidden absolute inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-5">
+            <div class="bg-white dark:bg-zinc-900 w-full max-w-[330px] rounded-3xl p-5 shadow-2xl border border-gray-200 dark:border-zinc-800">
+                <div class="w-12 h-12 mx-auto rounded-full bg-red-50 dark:bg-red-950/50 text-red-500 flex items-center justify-center text-lg">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+                <h3 class="font-bold text-base text-center mt-3">계정을 삭제하시겠습니까?</h3>
+                <p class="text-xs text-gray-500 dark:text-gray-400 text-center mt-1.5 leading-relaxed">
+                    계정을 삭제하면 프로필과 대화 내역이 영구 삭제되며 복구할 수 없습니다. 계속하려면 비밀번호를 입력하세요.
+                </p>
+                <form id="delete-account-form" class="mt-4 space-y-3">
+                    <input type="password" id="delete-account-password" required placeholder="현재 비밀번호 입력"
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-sm focus:outline-none focus:border-red-500 transition">
+                    <div class="flex gap-2">
+                        <button type="button" onclick="closeDeleteAccountModal()" class="flex-1 py-2.5 rounded-xl bg-gray-100 dark:bg-zinc-800 hover:bg-gray-200 dark:hover:bg-zinc-700 text-gray-600 dark:text-gray-300 font-semibold text-xs transition">
+                            취소
+                        </button>
+                        <button type="submit" id="confirm-delete-account-btn" class="flex-1 py-2.5 rounded-xl bg-red-500 hover:bg-red-600 text-white font-semibold text-xs shadow-sm transition">
+                            영구 삭제
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- =====================================================================
+             [MODAL 6] 채팅 이미지 전체화면 확대 라이트박스 모달
+             ===================================================================== -->
+        <div id="image-lightbox-modal" class="hidden absolute inset-0 z-50 bg-black/90 backdrop-blur-xs flex flex-col items-center justify-center p-4" onclick="closeImageLightbox()">
+            <button type="button" onclick="closeImageLightbox()" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-white/15 text-white flex items-center justify-center hover:bg-white/25 transition">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+            <img id="lightbox-img" src="" alt="확대 이미지" class="max-w-full max-h-[82%] rounded-2xl shadow-2xl object-contain" onclick="event.stopPropagation()">
+        </div>
+
+        <!-- =====================================================================
+             [MODAL 7] 실시간 1:1 음성 / 영상 통화 오버레이 화면
+             ===================================================================== -->
+        <div id="call-overlay-modal" class="hidden absolute inset-0 z-50 bg-zinc-950 text-white flex flex-col justify-between overflow-hidden">
+            <!-- 상대방 영상 스트림 (영상 통화 연결 시 표시) -->
+            <video id="remote-video" autoplay playsinline class="hidden absolute inset-0 w-full h-full object-cover"></video>
+            <div id="call-bg-gradient" class="absolute inset-0 bg-gradient-to-b from-zinc-900 via-zinc-950 to-black opacity-95"></div>
+
+            <!-- 내 화면 PiP (영상 통화 시 우측 상단) -->
+            <div id="local-video-box" class="hidden absolute top-4 right-4 z-20 w-24 h-36 rounded-2xl overflow-hidden bg-zinc-800 border border-white/20 shadow-xl">
+                <video id="local-video" autoplay muted playsinline class="w-full h-full object-cover scale-x-[-1]"></video>
+            </div>
+
+            <!-- 상단 통화 정보 & 상대방 프로필 -->
+            <div id="call-profile-area" class="relative z-10 flex-1 flex flex-col items-center justify-center px-6 text-center">
+                <div id="call-partner-avatar" class="w-24 h-24 rounded-full bg-gradient-to-tr from-pink-500 to-purple-600 flex items-center justify-center text-white font-bold text-4xl shadow-2xl overflow-hidden ring-4 ring-white/15">
+                    P
+                </div>
+                <h3 id="call-partner-name" class="text-xl font-bold mt-4">상대방</h3>
+                <p id="call-type-badge" class="text-xs text-blue-400 font-semibold mt-1">영상 통화</p>
+                <p id="call-status-text" class="text-sm text-gray-300 mt-2 animate-pulse">연결 중...</p>
+            </div>
+
+            <!-- 하단 통화 컨트롤 버튼 영역 -->
+            <div class="relative z-20 pb-10 pt-4 px-6">
+                <!-- 수신(착신) 중일 때: 거절 / 수락 버튼 -->
+                <div id="incoming-call-actions" class="hidden flex items-center justify-center gap-10">
+                    <button type="button" onclick="rejectIncomingCall()" class="flex flex-col items-center gap-2 group">
+                        <span class="w-16 h-16 rounded-full bg-red-500 hover:bg-red-600 flex items-center justify-center text-white text-2xl shadow-lg group-active:scale-95 transition">
+                            <i class="fa-solid fa-phone-slash"></i>
+                        </span>
+                        <span class="text-xs text-gray-300">거절</span>
+                    </button>
+                    <button type="button" onclick="acceptIncomingCall()" class="flex flex-col items-center gap-2 group">
+                        <span class="w-16 h-16 rounded-full bg-emerald-500 hover:bg-emerald-600 flex items-center justify-center text-white text-2xl shadow-lg animate-bounce group-active:scale-95 transition">
+                            <i class="fa-solid fa-phone"></i>
+                        </span>
+                        <span class="text-xs text-gray-300">수락</span>
+                    </button>
+                </div>
+
+                <!-- 발신 중 / 통화 연결 중일 때: 음소거 / 카메라 / 종료 버튼 -->
+                <div id="active-call-actions" class="hidden flex items-center justify-center gap-6">
+                    <button type="button" id="toggle-mic-btn" onclick="toggleCallMic()" class="flex flex-col items-center gap-1.5">
+                        <span class="w-13 h-13 w-12 h-12 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-lg transition">
+                            <i class="fa-solid fa-microphone"></i>
+                        </span>
+                        <span class="text-[11px] text-gray-300">음소거</span>
+                    </button>
+                    <button type="button" id="toggle-cam-btn" onclick="toggleCallCamera()" class="flex flex-col items-center gap-1.5">
+                        <span class="w-12 h-12 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-lg transition">
+                            <i class="fa-solid fa-video"></i>
+                        </span>
+                        <span class="text-[11px] text-gray-300">카메라</span>
+                    </button>
+                    <button type="button" onclick="endCurrentCall(true)" class="flex flex-col items-center gap-1.5">
+                        <span class="w-14 h-14 rounded-full bg-red-500 hover:bg-red-600 flex items-center justify-center text-xl shadow-lg active:scale-95 transition">
+                            <i class="fa-solid fa-phone-slash"></i>
+                        </span>
+                        <span class="text-[11px] text-gray-300">종료</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- =========================================================================
+         Firebase SDK 및 실시간 1:1 채팅 애플리케이션 로직
+         ========================================================================= -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import {
+            getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc,
+            collection, onSnapshot
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const defaultFirebaseConfig = {
+            apiKey: "YOUR_API_KEY",
+            authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+            projectId: "YOUR_PROJECT_ID",
+            storageBucket: "YOUR_PROJECT_ID.appspot.com",
+            messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
+            appId: "YOUR_APP_ID"
+        };
+
+        const firebaseConfig = typeof __firebase_config !== 'undefined'
+            ? JSON.parse(__firebase_config)
+            : defaultFirebaseConfig;
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'instadm-default';
+        const hasValidFirebaseConfig = firebaseConfig && firebaseConfig.apiKey && firebaseConfig.apiKey !== "YOUR_API_KEY";
+
+        let app = null, auth = null, db = null, useCloudFirestore = false;
+        if (hasValidFirebaseConfig) {
+            try {
+                app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+                useCloudFirestore = true;
+            } catch (e) {
+                console.warn("Firebase 초기화 실패, 내장 실시간 DB 모드로 전환:", e);
+                useCloudFirestore = false;
+            }
+        }
+
+        const syncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(`instadm_sync_${appId}`) : null;
+        const localListeners = { users: [], chatRooms: [], messages: [], calls: [] };
+
+        function openLocalDB() {
+            return new Promise((resolve, reject) => {
+                const req = indexedDB.open(`InstaDM_${appId}`, 2);
+                req.onupgradeneeded = (e) => {
+                    const idb = e.target.result;
+                    if (!idb.objectStoreNames.contains('users')) idb.createObjectStore('users', { keyPath: 'id' });
+                    if (!idb.objectStoreNames.contains('chatRooms')) idb.createObjectStore('chatRooms', { keyPath: 'id' });
+                    if (!idb.objectStoreNames.contains('messages')) idb.createObjectStore('messages', { keyPath: 'id' });
+                    if (!idb.objectStoreNames.contains('calls')) idb.createObjectStore('calls', { keyPath: 'id' });
+                };
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        async function idbGetAll(storeName) {
+            const idb = await openLocalDB();
+            return new Promise((resolve, reject) => {
+                const tx = idb.transaction(storeName, 'readonly');
+                const req = tx.objectStore(storeName).getAll();
+                req.onsuccess = () => resolve(req.result || []);
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        async function idbGet(storeName, id) {
+            const idb = await openLocalDB();
+            return new Promise((resolve, reject) => {
+                const tx = idb.transaction(storeName, 'readonly');
+                const req = tx.objectStore(storeName).get(id);
+                req.onsuccess = () => resolve(req.result || null);
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        async function idbPut(storeName, obj) {
+            const idb = await openLocalDB();
+            return new Promise((resolve, reject) => {
+                const tx = idb.transaction(storeName, 'readwrite');
+                const req = tx.objectStore(storeName).put(obj);
+                req.onsuccess = () => {
+                    notifyLocalCollection(storeName);
+                    if (syncChannel) syncChannel.postMessage({ storeName });
+                    resolve();
+                };
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        async function idbDelete(storeName, id) {
+            const idb = await openLocalDB();
+            return new Promise((resolve, reject) => {
+                const tx = idb.transaction(storeName, 'readwrite');
+                const req = tx.objectStore(storeName).delete(id);
+                req.onsuccess = () => {
+                    notifyLocalCollection(storeName);
+                    if (syncChannel) syncChannel.postMessage({ storeName });
+                    resolve();
+                };
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        async function notifyLocalCollection(storeName) {
+            const items = await idbGetAll(storeName);
+            (localListeners[storeName] || []).forEach(cb => cb(items));
+        }
+
+        if (syncChannel) {
+            syncChannel.onmessage = (e) => {
+                if (e.data?.storeName) notifyLocalCollection(e.data.storeName);
+            };
+        }
+
+        async function dbGetDoc(colName, docId) {
+            if (useCloudFirestore) {
+                try {
+                    const snap = await getDoc(doc(db, 'artifacts', appId, 'public', 'data', colName, docId));
+                    return snap.exists() ? { id: snap.id, ...snap.data() } : null;
+                } catch (e) {
+                    console.warn("Firestore 읽기 폴백:", e);
+                    useCloudFirestore = false;
+                }
+            }
+            return await idbGet(colName, docId);
+        }
+
+        async function dbSetDoc(colName, docId, data, merge = false) {
+            if (useCloudFirestore) {
+                try {
+                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', colName, docId), data, { merge });
+                    return;
+                } catch (e) {
+                    console.warn("Firestore 쓰기 폴백:", e);
+                    useCloudFirestore = false;
+                }
+            }
+            const existing = merge ? (await idbGet(colName, docId)) || {} : {};
+            await idbPut(colName, { ...existing, ...data, id: docId });
+        }
+
+        async function dbUpdateDoc(colName, docId, updates) {
+            if (useCloudFirestore) {
+                try {
+                    await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', colName, docId), updates);
+                    return;
+                } catch (e) {
+                    console.warn("Firestore 업데이트 폴백:", e);
+                    useCloudFirestore = false;
+                }
+            }
+            const existing = await idbGet(colName, docId);
+            if (existing) {
+                await idbPut(colName, { ...existing, ...updates, id: docId });
+            }
+        }
+
+        async function dbAddDoc(colName, data) {
+            if (useCloudFirestore) {
+                try {
+                    await addDoc(collection(db, 'artifacts', appId, 'public', 'data', colName), data);
+                    return;
+                } catch (e) {
+                    console.warn("Firestore 추가 폴백:", e);
+                    useCloudFirestore = false;
+                }
+            }
+            const newId = 'msg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+            await idbPut(colName, { ...data, id: newId });
+        }
+
+        async function dbDeleteDoc(colName, docId) {
+            if (useCloudFirestore) {
+                try {
+                    await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', colName, docId));
+                    return;
+                } catch (e) {
+                    console.warn("Firestore 삭제 폴백:", e);
+                    useCloudFirestore = false;
+                }
+            }
+            await idbDelete(colName, docId);
+        }
+
+        function dbSubscribeCollection(colName, onData) {
+            if (useCloudFirestore) {
+                return onSnapshot(
+                    collection(db, 'artifacts', appId, 'public', 'data', colName),
+                    (snapshot) => {
+                        const items = [];
+                        snapshot.forEach(d => items.push({ id: d.id, ...d.data() }));
+                        onData(items);
+                    },
+                    (err) => {
+                        console.warn(`Firestore 구독 폴백 (${colName}):`, err);
+                        useCloudFirestore = false;
+                        localListeners[colName].push(onData);
+                        notifyLocalCollection(colName);
+                    }
+                );
+            } else {
+                localListeners[colName].push(onData);
+                notifyLocalCollection(colName);
+                return () => {
+                    localListeners[colName] = localListeners[colName].filter(fn => fn !== onData);
+                };
+            }
+        }
+
+        let firebaseUser = null;
+        let currentUserProfile = null;
+        let selectedAvatarColor = 'from-pink-500 to-rose-500';
+        let isSignupMode = false;
+        let allUsersMap = {};
+        let userChatRooms = [];
+        let activeChatRoomId = null;
+        let activePartner = null;
+        let savedAccounts = [];
+        let pendingSaveAccount = null;
+        let mypageDraftIcon = '';
+        let mypageDraftColor = '';
+        let mypageDraftPhoto = '';
+        let replyingToMessage = null;
+        let currentRoomMessages = [];
+        let onlineHeartbeatTimer = null;
+        let typingDebounceTimer = null;
+
+        let unsubUsers = null;
+        let unsubChatRooms = null;
+        let unsubMessages = null;
+        let unsubCalls = null;
+
+        // WebRTC 실시간 음성/영상 통화 상태 변수
+        let activeCallSession = null;
+        let peerConnection = null;
+        let localMediaStream = null;
+        let remoteMediaStream = null;
+        let callDurationTimer = null;
+        let callSeconds = 0;
+        let isMicMuted = false;
+        let isCamOff = false;
+        let processedIceSet = new Set();
+        let ringtoneTimer = null;
+        let audioCtx = null;
+
+        const rtcConfig = {
+            iceServers: [
+                { urls: 'stun:stun.l.google.com:19302' },
+                { urls: 'stun:stun1.l.google.com:19302' }
+            ]
+        };
+
+        async function ensureFirebaseAuth() {
+            if (!useCloudFirestore || !auth) {
+                firebaseUser = { uid: 'local-device-user' };
+                return firebaseUser;
+            }
+            if (auth.currentUser) {
+                firebaseUser = auth.currentUser;
+                return firebaseUser;
+            }
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                    firebaseUser = cred.user;
+                } else {
+                    const cred = await signInAnonymously(auth);
+                    firebaseUser = cred.user;
+                }
+            } catch (e) {
+                console.warn("Firebase 인증 폴백:", e);
+                useCloudFirestore = false;
+                firebaseUser = { uid: 'local-device-user' };
+            }
+            return firebaseUser;
+        }
+
+        async function hashPassword(plain) {
+            try {
+                const enc = new TextEncoder().encode(plain + '::instadm_salt_2026');
+                const buf = await crypto.subtle.digest('SHA-256', enc);
+                return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+            } catch (e) {
+                let h = 0;
+                const s = plain + '::instadm_salt_2026';
+                for (let i = 0; i < s.length; i++) {
+                    h = ((h << 5) - h) + s.charCodeAt(i);
+                    h |= 0;
+                }
+                return 'fallback_' + Math.abs(h).toString(16);
+            }
+        }
+
+        function renderAvatarInner(userObj) {
+            if (!userObj) return 'U';
+            if (userObj.avatarPhoto) {
+                return `<img src="${userObj.avatarPhoto}" alt="프사" class="w-full h-full object-cover rounded-full">`;
+            }
+            if (userObj.avatarIcon) {
+                return escapeHtml(userObj.avatarIcon);
+            }
+            const label = (userObj.nickname || userObj.username || 'U').trim();
+            return escapeHtml(label ? label[0].toUpperCase() : 'U');
+        }
+
+        function loadSavedAccounts() {
+            try {
+                const raw = localStorage.getItem(`instadm_saved_accounts_${appId}`);
+                savedAccounts = raw ? JSON.parse(raw) : [];
+                if (!Array.isArray(savedAccounts)) savedAccounts = [];
+            } catch (e) {
+                savedAccounts = [];
+            }
+        }
+
+        function persistSavedAccounts() {
+            try {
+                localStorage.setItem(`instadm_saved_accounts_${appId}`, JSON.stringify(savedAccounts));
+            } catch (e) {}
+        }
+
+        function renderSavedAccountsOnAuth() {
+            const box = document.getElementById('saved-accounts-box');
+            const list = document.getElementById('saved-accounts-list');
+            if (!box || !list) return;
+
+            if (savedAccounts.length === 0) {
+                box.classList.add('hidden');
+                list.innerHTML = '';
+                return;
+            }
+
+            box.classList.remove('hidden');
+            list.innerHTML = savedAccounts.map(acc => `
+                <div class="flex items-center justify-between p-2 rounded-xl bg-white dark:bg-zinc-900 border border-gray-200/70 dark:border-zinc-700/70">
+                    <button type="button" onclick="quickLoginSavedAccount('${escapeHtml(acc.username)}')" class="flex items-center gap-2.5 text-left flex-1 min-w-0">
+                        <div class="w-9 h-9 rounded-full bg-gradient-to-tr ${acc.avatarColor || 'from-pink-500 to-purple-600'} flex items-center justify-center text-white font-bold text-sm shrink-0 overflow-hidden">
+                            ${renderAvatarInner(acc)}
+                        </div>
+                        <div class="min-w-0">
+                            <p class="text-xs font-bold truncate">${escapeHtml(acc.nickname)}</p>
+                            <p class="text-[11px] text-gray-400 truncate">@${escapeHtml(acc.username)}</p>
+                        </div>
+                    </button>
+                    <button type="button" onclick="removeSavedAccount('${escapeHtml(acc.username)}'); renderSavedAccountsOnAuth();" class="p-1.5 text-gray-400 hover:text-red-500 text-xs" title="목록에서 제거">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        window.quickLoginSavedAccount = async (username) => {
+            const cleanUsername = String(username || '').trim().toLowerCase();
+            if (!cleanUsername) return;
+            try {
+                await ensureFirebaseAuth();
+                let userData = await dbGetDoc('users', cleanUsername);
+
+                if (!userData && allUsersMap[cleanUsername]) {
+                    userData = allUsersMap[cleanUsername];
+                }
+
+                if (!userData) {
+                    const cached = savedAccounts.find(a => a.username === cleanUsername);
+                    if (cached) {
+                        userData = {
+                            username: cached.username,
+                            nickname: cached.nickname || cached.username,
+                            avatarColor: cached.avatarColor || 'from-pink-500 to-purple-600',
+                            avatarIcon: cached.avatarIcon || '',
+                            avatarPhoto: cached.avatarPhoto || '',
+                            bio: '',
+                            createdAt: Date.now()
+                        };
+                        await dbSetDoc('users', cleanUsername, userData, true);
+                    }
+                }
+
+                if (!userData) {
+                    savedAccounts = savedAccounts.filter(a => a.username !== cleanUsername);
+                    persistSavedAccounts();
+                    renderSwitcherAccountsList();
+                    renderSavedAccountsOnAuth();
+                    showToast("삭제되었거나 존재하지 않는 계정입니다.");
+                    return;
+                }
+
+                currentUserProfile = userData;
+                sessionStorage.setItem('instadm_session_username', cleanUsername);
+                closeAccountSwitcherModal();
+                enterInbox();
+                showToast(`@${cleanUsername} 계정으로 전환되었습니다.`);
+            } catch (e) {
+                console.error("계정 전환 오류:", e);
+                showToast("계정 전환 중 오류가 발생했습니다.");
+            }
+        };
+
+        window.removeSavedAccount = (username) => {
+            savedAccounts = savedAccounts.filter(a => a.username !== username);
+            persistSavedAccounts();
+            renderSwitcherAccountsList();
+        };
+
+        function showView(viewId) {
+            ['auth-view', 'inbox-view', 'chat-view', 'mypage-view'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+            document.getElementById(viewId).classList.remove('hidden');
+        }
+
+        window.toggleDarkMode = () => {
+            document.documentElement.classList.toggle('dark');
+        };
+
+        window.showToast = (msg) => {
+            const toast = document.getElementById('toast-box');
+            toast.textContent = msg;
+            toast.classList.remove('hidden');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 2600);
+        };
+
+        window.openPrivacyModal = () => {
+            document.getElementById('privacy-modal').classList.remove('hidden');
+        };
+
+        window.closePrivacyModal = () => {
+            document.getElementById('privacy-modal').classList.add('hidden');
+        };
+
+        window.acceptPrivacyPolicy = () => {
+            const checkbox = document.getElementById('signup-privacy-agree');
+            if (checkbox) checkbox.checked = true;
+            closePrivacyModal();
+            showToast("개인정보처리방침에 동의하셨습니다.");
+        };
+
+        function openSaveLoginModal(profile) {
+            pendingSaveAccount = profile;
+            const avatarEl = document.getElementById('save-modal-avatar');
+            avatarEl.className = `w-16 h-16 mx-auto rounded-full bg-gradient-to-tr ${profile.avatarColor} flex items-center justify-center text-white font-bold text-2xl shadow-md overflow-hidden`;
+            avatarEl.innerHTML = renderAvatarInner(profile);
+            document.getElementById('save-modal-username').textContent = `@${profile.username}`;
+            document.getElementById('save-login-modal').classList.remove('hidden');
+        }
+
+        window.confirmSaveLoginInfo = (shouldSave) => {
+            document.getElementById('save-login-modal').classList.add('hidden');
+            if (shouldSave && pendingSaveAccount) {
+                savedAccounts = savedAccounts.filter(a => a.username !== pendingSaveAccount.username);
+                savedAccounts.unshift({
+                    username: pendingSaveAccount.username,
+                    nickname: pendingSaveAccount.nickname,
+                    avatarColor: pendingSaveAccount.avatarColor,
+                    avatarIcon: pendingSaveAccount.avatarIcon || '',
+                    avatarPhoto: pendingSaveAccount.avatarPhoto || ''
+                });
+                persistSavedAccounts();
+                showToast(`@${pendingSaveAccount.username} 로그인 정보가 저장되었습니다.`);
+            }
+            pendingSaveAccount = null;
+        };
+
+        function openAccountSwitcherModal() {
+            const modal = document.getElementById('account-switcher-modal');
+            if (!modal) return;
+            renderSwitcherAccountsList();
+            modal.classList.remove('hidden');
+            modal.style.display = 'flex';
+        }
+        window.openAccountSwitcherModal = openAccountSwitcherModal;
+
+        function closeAccountSwitcherModal() {
+            const modal = document.getElementById('account-switcher-modal');
+            if (!modal) return;
+            modal.classList.add('hidden');
+            modal.style.display = '';
+        }
+        window.closeAccountSwitcherModal = closeAccountSwitcherModal;
+
+        const switcherTrigger = document.getElementById('account-switcher-trigger');
+        if (switcherTrigger) {
+            switcherTrigger.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                openAccountSwitcherModal();
+            });
+        }
+
+        function renderSwitcherAccountsList() {
+            const listEl = document.getElementById('switcher-accounts-list');
+            const merged = [...savedAccounts];
+            if (currentUserProfile && !merged.some(a => a.username === currentUserProfile.username)) {
+                merged.unshift(currentUserProfile);
+            }
+            listEl.innerHTML = merged.map(acc => {
+                const isCurrent = currentUserProfile && acc.username === currentUserProfile.username;
+                return `
+                    <div onclick="${isCurrent ? 'closeAccountSwitcherModal()' : `quickLoginSavedAccount('${escapeHtml(acc.username)}')`}" 
+                         class="p-2.5 rounded-xl flex items-center justify-between hover:bg-gray-50 dark:hover:bg-zinc-800 cursor-pointer transition">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-full bg-gradient-to-tr ${acc.avatarColor} flex items-center justify-center text-white font-bold text-base overflow-hidden">
+                                ${renderAvatarInner(acc)}
+                            </div>
+                            <div>
+                                <p class="text-sm font-bold leading-tight">${escapeHtml(acc.nickname)}</p>
+                                <p class="text-xs text-gray-400">@${escapeHtml(acc.username)}</p>
+                            </div>
+                        </div>
+                        ${isCurrent 
+                            ? '<span class="w-5 h-5 rounded-full bg-blue-500 text-white flex items-center justify-center text-[10px]"><i class="fa-solid fa-check"></i></span>' 
+                            : '<span class="text-xs text-blue-500 font-semibold">전환</span>'}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        window.switchToAuthAction = (mode) => {
+            closeAccountSwitcherModal();
+            cleanupListeners();
+            currentUserProfile = null;
+            activeChatRoomId = null;
+            activePartner = null;
+            sessionStorage.removeItem('instadm_session_username');
+
+            const wantSignup = mode === 'signup';
+            if (isSignupMode !== wantSignup) {
+                toggleAuthMode();
+            }
+            showView('auth-view');
+        };
+
+        window.openMyPage = () => {
+            if (!currentUserProfile) return;
+            mypageDraftIcon = currentUserProfile.avatarIcon || '';
+            mypageDraftColor = currentUserProfile.avatarColor || 'from-pink-500 to-rose-500';
+            mypageDraftPhoto = currentUserProfile.avatarPhoto || '';
+
+            document.getElementById('mypage-username-label').textContent = `@${currentUserProfile.username}`;
+            document.getElementById('mypage-nickname-input').value = currentUserProfile.nickname || '';
+            document.getElementById('mypage-bio-input').value = currentUserProfile.bio || '';
+            updateMyPagePreview();
+            showView('mypage-view');
+        };
+
+        window.closeMyPage = () => {
+            showView('inbox-view');
+        };
+
+        window.triggerAvatarFileInput = () => {
+            document.getElementById('mypage-avatar-file').click();
+        };
+
+        window.removeUploadedAvatarPhoto = () => {
+            mypageDraftPhoto = '';
+            document.getElementById('mypage-avatar-file').value = '';
+            updateMyPagePreview();
+            showToast("업로드된 프로필 사진이 제거되었습니다.");
+        };
+
+        document.getElementById('mypage-avatar-file').addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            if (!file.type.startsWith('image/')) {
+                showToast("이미지 파일(JPG, PNG 등)만 선택할 수 있습니다.");
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                const img = new Image();
+                img.onload = () => {
+                    const size = 240;
+                    const canvas = document.createElement('canvas');
+                    canvas.width = size;
+                    canvas.height = size;
+                    const ctx = canvas.getContext('2d');
+
+                    const minSide = Math.min(img.width, img.height);
+                    const sx = (img.width - minSide) / 2;
+                    const sy = (img.height - minSide) / 2;
+
+                    ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+                    mypageDraftPhoto = canvas.toDataURL('image/jpeg', 0.82);
+                    mypageDraftIcon = '';
+                    updateMyPagePreview();
+                    showToast("사진이 적용되었습니다. 우측 상단 '완료'를 눌러 저장하세요!");
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+
+        window.toggleAuthMode = () => {
+            isSignupMode = !isSignupMode;
+            const loginForm = document.getElementById('login-form');
+            const signupForm = document.getElementById('signup-form');
+            const toggleText = document.getElementById('auth-toggle-text');
+
+            if (isSignupMode) {
+                loginForm.classList.add('hidden');
+                signupForm.classList.remove('hidden');
+                toggleText.innerHTML = `이미 계정이 있으신가요? <button type="button" onclick="toggleAuthMode()" class="text-blue-500 font-semibold hover:underline ml-1">로그인</button>`;
+            } else {
+                signupForm.classList.add('hidden');
+                loginForm.classList.remove('hidden');
+                toggleText.innerHTML = `계정이 없으신가요? <button type="button" onclick="toggleAuthMode()" class="text-blue-500 font-semibold hover:underline ml-1">회원가입</button>`;
+            }
+        };
+
+        document.querySelectorAll('.color-opt').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.color-opt').forEach(b => {
+                    b.classList.remove('ring-2', 'ring-offset-2', 'ring-blue-500', 'dark:ring-offset-zinc-900');
+                });
+                btn.classList.add('ring-2', 'ring-offset-2', 'ring-blue-500', 'dark:ring-offset-zinc-900');
+                selectedAvatarColor = btn.dataset.color;
+            });
+        });
+
+        document.getElementById('signup-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const rawUsername = document.getElementById('signup-username').value.trim().replace(/^@+/, '').toLowerCase();
+            const nickname = document.getElementById('signup-nickname').value.trim();
+            const password = document.getElementById('signup-password').value;
+            const email = document.getElementById('signup-email').value.trim();
+            const privacyAgreed = document.getElementById('signup-privacy-agree').checked;
+            const btn = document.getElementById('signup-btn');
+
+            if (!rawUsername) {
+                showToast("사용자 아이디를 입력해주세요.");
+                return;
+            }
+            if (!/^[a-z0-9_.]+$/.test(rawUsername)) {
+                showToast("아이디는 영문 소문자, 숫자, 밑줄(_), 마침표(.)만 사용할 수 있습니다.");
+                return;
+            }
+            if (!nickname) {
+                showToast("표시 이름(닉네임)을 입력해주세요.");
+                return;
+            }
+            if (!password || password.length < 4) {
+                showToast("비밀번호를 4자 이상 입력해주세요.");
+                return;
+            }
+            if (!privacyAgreed) {
+                showToast("개인정보처리방침에 동의해주세요.");
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = "계정 생성 중...";
+
+            try {
+                await ensureFirebaseAuth();
+
+                const existingUser = await dbGetDoc('users', rawUsername);
+                if (existingUser) {
+                    showToast("이미 사용 중인 @아이디입니다. 다른 아이디를 입력해주세요.");
+                    btn.disabled = false;
+                    btn.textContent = "가입하고 시작하기";
+                    return;
+                }
+
+                const passwordHash = await hashPassword(password);
+                const newUserProfile = {
+                    username: rawUsername,
+                    nickname: nickname,
+                    email: email || '',
+                    passwordHash: passwordHash,
+                    avatarColor: selectedAvatarColor,
+                    avatarIcon: '',
+                    avatarPhoto: '',
+                    bio: '',
+                    createdAt: Date.now()
+                };
+
+                await dbSetDoc('users', rawUsername, newUserProfile);
+                currentUserProfile = newUserProfile;
+                sessionStorage.setItem('instadm_session_username', rawUsername);
+
+                enterInbox();
+                openSaveLoginModal(newUserProfile);
+            } catch (err) {
+                console.error("회원가입 오류:", err);
+                const errMsg = err?.code ? `(${err.code})` : (err?.message || '');
+                showToast(`회원가입 중 오류가 발생했습니다. ${errMsg}`);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "가입하고 시작하기";
+            }
+        });
+
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const rawUsername = document.getElementById('login-username').value.trim().replace(/^@+/, '').toLowerCase();
+            const password = document.getElementById('login-password').value;
+            const btn = document.getElementById('login-btn');
+
+            if (!rawUsername || !password) {
+                showToast("아이디와 비밀번호를 모두 입력해주세요.");
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = "로그인 중...";
+
+            try {
+                await ensureFirebaseAuth();
+
+                const userData = await dbGetDoc('users', rawUsername);
+                if (!userData) {
+                    showToast("존재하지 않는 @아이디입니다. 먼저 회원가입을 진행해주세요.");
+                    btn.disabled = false;
+                    btn.textContent = "로그인";
+                    return;
+                }
+
+                const inputHash = await hashPassword(password);
+
+                if (userData.passwordHash !== inputHash) {
+                    showToast("비밀번호가 일치하지 않습니다.");
+                    btn.disabled = false;
+                    btn.textContent = "로그인";
+                    return;
+                }
+
+                currentUserProfile = userData;
+                sessionStorage.setItem('instadm_session_username', rawUsername);
+
+                enterInbox();
+
+                const alreadySaved = savedAccounts.some(a => a.username === rawUsername);
+                if (!alreadySaved) {
+                    openSaveLoginModal(userData);
+                } else {
+                    showToast(`@${rawUsername} 계정으로 동기화되었습니다.`);
+                }
+            } catch (err) {
+                console.error("로그인 오류:", err);
+                showToast("로그인 중 오류가 발생했습니다. 다시 시도해주세요.");
+            } finally {
+                btn.disabled = false;
+                btn.textContent = "로그인";
+            }
+        });
+
+        window.handleLogout = () => {
+            cleanupListeners();
+            currentUserProfile = null;
+            activeChatRoomId = null;
+            activePartner = null;
+            sessionStorage.removeItem('instadm_session_username');
+            document.getElementById('login-form').reset();
+            document.getElementById('signup-form').reset();
+            renderSavedAccountsOnAuth();
+            showView('auth-view');
+            showToast("로그아웃 되었습니다.");
+        };
+
+        window.openDeleteAccountModal = () => {
+            if (!currentUserProfile) return;
+            document.getElementById('delete-account-form').reset();
+            document.getElementById('delete-account-modal').classList.remove('hidden');
+            setTimeout(() => {
+                document.getElementById('delete-account-password').focus();
+            }, 50);
+        };
+
+        window.closeDeleteAccountModal = () => {
+            document.getElementById('delete-account-modal').classList.add('hidden');
+        };
+
+        document.getElementById('delete-account-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!currentUserProfile) return;
+
+            const passwordInput = document.getElementById('delete-account-password').value;
+            const confirmBtn = document.getElementById('confirm-delete-account-btn');
+
+            if (!passwordInput) {
+                showToast("비밀번호를 입력해주세요.");
+                return;
+            }
+
+            confirmBtn.disabled = true;
+            confirmBtn.textContent = "확인 중...";
+
+            try {
+                await ensureFirebaseAuth();
+                const targetUsername = currentUserProfile.username;
+                const latestUser = await dbGetDoc('users', targetUsername);
+
+                if (!latestUser) {
+                    showToast("계정 정보를 찾을 수 없습니다.");
+                    return;
+                }
+
+                const inputHash = await hashPassword(passwordInput);
+                if (latestUser.passwordHash !== inputHash) {
+                    showToast("비밀번호가 일치하지 않습니다.");
+                    confirmBtn.disabled = false;
+                    confirmBtn.textContent = "영구 삭제";
+                    return;
+                }
+
+                confirmBtn.textContent = "삭제 중...";
+
+                await dbDeleteDoc('users', targetUsername);
+
+                const myRooms = userChatRooms.filter(r =>
+                    Array.isArray(r.participants) && r.participants.includes(targetUsername)
+                );
+                for (const room of myRooms) {
+                    await dbDeleteDoc('chatRooms', room.id).catch(() => {});
+                }
+
+                savedAccounts = savedAccounts.filter(acc => acc.username !== targetUsername);
+                persistSavedAccounts();
+                sessionStorage.removeItem('instadm_session_username');
+
+                cleanupListeners();
+                currentUserProfile = null;
+                activeChatRoomId = null;
+                activePartner = null;
+
+                closeDeleteAccountModal();
+                document.getElementById('login-form').reset();
+                document.getElementById('signup-form').reset();
+                renderSavedAccountsOnAuth();
+                showView('auth-view');
+                showToast(`@${targetUsername} 계정이 영구 삭제되었습니다.`);
+            } catch (err) {
+                console.error("계정 삭제 오류:", err);
+                showToast("계정 삭제 중 오류가 발생했습니다.");
+            } finally {
+                confirmBtn.disabled = false;
+                confirmBtn.textContent = "영구 삭제";
+            }
+        });
+
+        function updateMyPagePreview() {
+            const previewEl = document.getElementById('mypage-avatar-preview');
+            const removeBtn = document.getElementById('mypage-remove-photo-btn');
+            const draftNick = document.getElementById('mypage-nickname-input').value.trim() || currentUserProfile?.nickname || 'U';
+            previewEl.className = `w-24 h-24 rounded-full bg-gradient-to-tr ${mypageDraftColor} flex items-center justify-center text-white font-bold text-4xl shadow-lg overflow-hidden transition-all border-2 border-white dark:border-zinc-800`;
+
+            if (mypageDraftPhoto) {
+                previewEl.innerHTML = `<img src="${mypageDraftPhoto}" alt="프사 미리보기" class="w-full h-full object-cover rounded-full">`;
+                removeBtn.classList.remove('hidden');
+            } else {
+                previewEl.textContent = mypageDraftIcon || draftNick[0].toUpperCase();
+                removeBtn.classList.add('hidden');
+            }
+
+            document.querySelectorAll('.icon-opt').forEach(btn => {
+                const isSelected = !mypageDraftPhoto && btn.dataset.icon === mypageDraftIcon;
+                btn.classList.toggle('ring-2', isSelected);
+                btn.classList.toggle('ring-blue-500', isSelected);
+            });
+
+            document.querySelectorAll('.mp-color-opt').forEach(btn => {
+                const isSelected = btn.dataset.color === mypageDraftColor;
+                btn.classList.toggle('ring-2', isSelected);
+                btn.classList.toggle('ring-offset-2', isSelected);
+                btn.classList.toggle('ring-blue-500', isSelected);
+                btn.classList.toggle('dark:ring-offset-zinc-900', isSelected);
+            });
+        }
+
+        document.querySelectorAll('.icon-opt').forEach(btn => {
+            btn.addEventListener('click', () => {
+                mypageDraftPhoto = '';
+                mypageDraftIcon = btn.dataset.icon;
+                updateMyPagePreview();
+            });
+        });
+
+        document.querySelectorAll('.mp-color-opt').forEach(btn => {
+            btn.addEventListener('click', () => {
+                mypageDraftColor = btn.dataset.color;
+                updateMyPagePreview();
+            });
+        });
+
+        document.getElementById('mypage-nickname-input').addEventListener('input', updateMyPagePreview);
+
+        window.saveMyProfileChanges = async () => {
+            if (!currentUserProfile) return;
+            const newNickname = document.getElementById('mypage-nickname-input').value.trim();
+            const newBio = document.getElementById('mypage-bio-input').value.trim();
+            const saveBtn = document.getElementById('save-profile-btn');
+
+            if (!newNickname) {
+                showToast("닉네임을 입력해주세요.");
+                return;
+            }
+
+            saveBtn.disabled = true;
+            saveBtn.textContent = "저장 중...";
+
+            try {
+                const updates = {
+                    nickname: newNickname,
+                    bio: newBio,
+                    avatarIcon: mypageDraftIcon,
+                    avatarColor: mypageDraftColor,
+                    avatarPhoto: mypageDraftPhoto
+                };
+                await dbUpdateDoc('users', currentUserProfile.username, updates);
+                currentUserProfile = { ...currentUserProfile, ...updates };
+
+                savedAccounts = savedAccounts.map(acc =>
+                    acc.username === currentUserProfile.username
+                        ? { ...acc, nickname: newNickname, avatarIcon: mypageDraftIcon, avatarColor: mypageDraftColor, avatarPhoto: mypageDraftPhoto }
+                        : acc
+                );
+                persistSavedAccounts();
+
+                updateInboxHeaderUI();
+                showView('inbox-view');
+                showToast("프로필이 업데이트되었습니다.");
+            } catch (err) {
+                console.error("프로필 수정 오류:", err);
+                showToast("프로필 저장 중 오류가 발생했습니다.");
+            } finally {
+                saveBtn.disabled = false;
+                saveBtn.textContent = "완료";
+            }
+        };
+
+        function cleanupListeners() {
+            if (unsubUsers) { unsubUsers(); unsubUsers = null; }
+            if (unsubChatRooms) { unsubChatRooms(); unsubChatRooms = null; }
+            if (unsubMessages) { unsubMessages(); unsubMessages = null; }
+            if (unsubCalls) { unsubCalls(); unsubCalls = null; }
+            if (onlineHeartbeatTimer) { clearInterval(onlineHeartbeatTimer); onlineHeartbeatTimer = null; }
+            if (typingDebounceTimer) { clearTimeout(typingDebounceTimer); typingDebounceTimer = null; }
+            cleanupCallResources();
+        }
+
+        function isUserOnline(userObj) {
+            if (!userObj || !userObj.lastActiveAt) return false;
+            return (Date.now() - userObj.lastActiveAt) < 45000;
+        }
+
+        function startOnlineHeartbeat() {
+            if (onlineHeartbeatTimer) clearInterval(onlineHeartbeatTimer);
+            const ping = () => {
+                if (!currentUserProfile) return;
+                dbUpdateDoc('users', currentUserProfile.username, { lastActiveAt: Date.now() }).catch(() => {});
+            };
+            ping();
+            onlineHeartbeatTimer = setInterval(ping, 20000);
+        }
+
+        function updateInboxHeaderUI() {
+            if (!currentUserProfile) return;
+            document.getElementById('my-username-header').textContent = `@${currentUserProfile.username}`;
+            document.getElementById('my-nickname-sub').textContent = currentUserProfile.bio
+                ? `${currentUserProfile.nickname} · ${currentUserProfile.bio}`
+                : currentUserProfile.nickname;
+            const badge = document.getElementById('my-avatar-badge');
+            badge.className = `w-9 h-9 rounded-full bg-gradient-to-tr ${currentUserProfile.avatarColor} flex items-center justify-center text-white font-bold text-sm shadow-sm hover:opacity-90 transition overflow-hidden`;
+            badge.innerHTML = renderAvatarInner(currentUserProfile);
+        }
+
+        function enterInbox() {
+            if (!currentUserProfile) return;
+
+            updateInboxHeaderUI();
+            showView('inbox-view');
+
+            startOnlineHeartbeat();
+            subscribeAllUsers();
+            subscribeChatRooms();
+            subscribeIncomingCalls();
+        }
+
+        function subscribeAllUsers() {
+            if (unsubUsers) unsubUsers();
+            unsubUsers = dbSubscribeCollection('users', (items) => {
+                allUsersMap = {};
+                items.forEach(u => {
+                    if (u && u.username) {
+                        allUsersMap[u.username] = u;
+                    }
+                });
+                renderQuickUsersBar();
+                renderChatRoomsList();
+                if (activePartner && allUsersMap[activePartner.username]) {
+                    activePartner = allUsersMap[activePartner.username];
+                    updateActivePartnerStatusUI();
+                }
+            });
+        }
+
+        function renderQuickUsersBar() {
+            const barEl = document.getElementById('quick-users-bar');
+            if (!barEl || !currentUserProfile) return;
+            const myUsername = currentUserProfile.username;
+            const others = Object.values(allUsersMap).filter(u => u.username !== myUsername);
+
+            if (others.length === 0) {
+                barEl.innerHTML = `<p class="text-xs text-gray-400 py-1">아직 다른 가입자가 없습니다. 새 창이나 다른 기기에서 새 아이디로 가입해보세요!</p>`;
+                return;
+            }
+
+            barEl.innerHTML = others.map(user => `
+                <button type="button" onclick="openChatWithUser('${escapeHtml(user.username)}')" class="flex flex-col items-center gap-1 shrink-0 w-16 group">
+                    <div class="relative">
+                        <div class="w-12 h-12 rounded-full bg-gradient-to-tr ${user.avatarColor || 'from-blue-500 to-cyan-500'} flex items-center justify-center text-white font-bold text-base shadow-xs group-hover:scale-105 transition overflow-hidden">
+                            ${renderAvatarInner(user)}
+                        </div>
+                        ${isUserOnline(user) ? '<span class="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white dark:border-zinc-900"></span>' : ''}
+                    </div>
+                    <span class="text-[11px] font-medium text-gray-700 dark:text-gray-300 truncate w-full text-center">${escapeHtml(user.nickname)}</span>
+                </button>
+            `).join('');
+        }
+
+        function subscribeChatRooms() {
+            if (unsubChatRooms) unsubChatRooms();
+            const myUsername = currentUserProfile.username;
+
+            unsubChatRooms = dbSubscribeCollection('chatRooms', (items) => {
+                userChatRooms = items
+                    .filter(r => Array.isArray(r.participants) && r.participants.includes(myUsername))
+                    .sort((a, b) => (b.lastMessageTime || 0) - (a.lastMessageTime || 0));
+
+                renderChatRoomsList();
+
+                if (activeChatRoomId) {
+                    const currentRoom = userChatRooms.find(r => r.id === activeChatRoomId);
+                    if (currentRoom) {
+                        updateTypingIndicatorUI(currentRoom);
+                        if (currentRoom.unreadBy && currentRoom.unreadBy[myUsername]) {
+                            dbUpdateDoc('chatRooms', activeChatRoomId, {
+                                [`unreadBy.${myUsername}`]: false
+                            }).catch(() => {});
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderChatRoomsList() {
+            const listEl = document.getElementById('chat-rooms-list');
+            if (!listEl || !currentUserProfile) return;
+            const myUsername = currentUserProfile.username;
+            const filterQuery = (document.getElementById('inbox-search-input')?.value || '').trim().toLowerCase().replace(/^@/, '');
+
+            const filteredRooms = userChatRooms.filter(room => {
+                const partnerUsername = (room.participants || []).find(p => p !== myUsername);
+                if (!partnerUsername) return false;
+                if (!filterQuery) return true;
+                const partner = allUsersMap[partnerUsername] || { username: partnerUsername, nickname: partnerUsername };
+                return partner.username.toLowerCase().includes(filterQuery) || partner.nickname.toLowerCase().includes(filterQuery);
+            });
+
+            if (filteredRooms.length === 0) {
+                listEl.innerHTML = `
+                    <div class="text-center py-12 px-4">
+                        <p class="text-sm font-semibold text-gray-500 dark:text-gray-400">진행 중인 대화가 없습니다</p>
+                        <p class="text-xs text-gray-400 mt-1">상단 친구 아이콘 또는 '+ 새 채팅'을 눌러 대화를 시작해보세요!</p>
+                    </div>
+                `;
+                return;
+            }
+
+            listEl.innerHTML = filteredRooms.map(room => {
+                const partnerUsername = room.participants.find(p => p !== myUsername);
+                const partner = allUsersMap[partnerUsername] || {
+                    username: partnerUsername,
+                    nickname: `@${partnerUsername}`,
+                    avatarColor: 'from-blue-500 to-cyan-500'
+                };
+                const isUnread = Boolean(room.unreadBy && room.unreadBy[myUsername]);
+                const timeLabel = formatRelativeTime(room.lastMessageTime);
+                const previewText = room.lastSenderId === myUsername
+                    ? `나: ${escapeHtml(room.lastMessage || '')}`
+                    : escapeHtml(room.lastMessage || '대화를 시작해보세요');
+
+                return `
+                    <div onclick="openChatWithUser('${escapeHtml(partnerUsername)}')"
+                         class="flex items-center justify-between px-3 py-2.5 rounded-2xl hover:bg-gray-50 dark:hover:bg-zinc-800/70 cursor-pointer transition active:scale-[0.99]">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="relative shrink-0">
+                                <div class="w-12 h-12 rounded-full bg-gradient-to-tr ${partner.avatarColor} flex items-center justify-center text-white font-bold text-lg shadow-xs overflow-hidden">
+                                    ${renderAvatarInner(partner)}
+                                </div>
+                                ${isUserOnline(partner) ? '<span class="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white dark:border-zinc-900"></span>' : ''}
+                            </div>
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5">
+                                    <p class="text-sm ${isUnread ? 'font-bold' : 'font-semibold'} truncate">${escapeHtml(partner.nickname)}</p>
+                                    <span class="text-[11px] text-gray-400">@${escapeHtml(partner.username)}</span>
+                                </div>
+                                <div class="flex items-center gap-1.5 mt-0.5">
+                                    <p class="text-xs truncate ${isUnread ? 'font-bold text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400'}">
+                                        ${previewText}
+                                    </p>
+                                    <span class="text-[11px] text-gray-400 shrink-0">· ${timeLabel}</span>
+                                </div>
+                            </div>
+                        </div>
+                        ${isUnread ? '<span class="w-2.5 h-2.5 rounded-full bg-blue-500 shrink-0 ml-2"></span>' : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        document.getElementById('inbox-search-input').addEventListener('input', renderChatRoomsList);
+
+        window.openUserSearchModal = () => {
+            document.getElementById('user-search-modal').classList.remove('hidden');
+            const input = document.getElementById('modal-user-search');
+            input.value = '';
+            input.focus();
+            renderModalUsersList('');
+        };
+
+        window.closeUserSearchModal = () => {
+            document.getElementById('user-search-modal').classList.add('hidden');
+        };
+
+        document.getElementById('modal-user-search').addEventListener('input', (e) => {
+            renderModalUsersList(e.target.value);
+        });
+
+        function renderModalUsersList(query) {
+            const listEl = document.getElementById('modal-users-list');
+            if (!currentUserProfile) return;
+            const myUsername = currentUserProfile.username;
+            const q = query.trim().toLowerCase().replace(/^@/, '');
+
+            const users = Object.values(allUsersMap).filter(u => {
+                if (u.username === myUsername) return false;
+                if (!q) return true;
+                return u.username.toLowerCase().includes(q) || u.nickname.toLowerCase().includes(q);
+            });
+
+            if (users.length === 0) {
+                listEl.innerHTML = `<p class="text-center text-xs text-gray-400 py-10">검색된 사용자가 없습니다.<br>새 브라우저/창에서 다른 @아이디로 가입해 테스트해보세요!</p>`;
+                return;
+            }
+
+            listEl.innerHTML = users.map(user => `
+                <div onclick="selectUserFromModal('${escapeHtml(user.username)}')"
+                     class="flex items-center justify-between p-2.5 rounded-2xl hover:bg-gray-100 dark:hover:bg-zinc-800 cursor-pointer transition">
+                    <div class="flex items-center gap-3">
+                        <div class="w-11 h-11 rounded-full bg-gradient-to-tr ${user.avatarColor || 'from-blue-500 to-cyan-500'} flex items-center justify-center text-white font-bold text-base overflow-hidden">
+                            ${renderAvatarInner(user)}
+                        </div>
+                        <div>
+                            <p class="text-sm font-semibold">${escapeHtml(user.nickname)}</p>
+                            <p class="text-xs text-gray-400">@${escapeHtml(user.username)}</p>
+                        </div>
+                    </div>
+                    <span class="text-xs font-semibold text-blue-500 bg-blue-50 dark:bg-blue-950/50 px-3 py-1.5 rounded-full">채팅</span>
+                </div>
+            `).join('');
+        }
+
+        window.selectUserFromModal = (partnerUsername) => {
+            closeUserSearchModal();
+            openChatWithUser(partnerUsername);
+        };
+
+        function updateActivePartnerStatusUI() {
+            if (!activePartner) return;
+            const online = isUserOnline(activePartner);
+            const dot = document.getElementById('chat-partner-online-dot');
+            const sub = document.getElementById('chat-partner-username');
+            if (online) {
+                dot.classList.remove('hidden');
+                sub.innerHTML = `<span class="text-emerald-500 font-medium">활동 중</span> · @${escapeHtml(activePartner.username)}`;
+            } else {
+                dot.classList.add('hidden');
+                sub.textContent = `@${activePartner.username}`;
+            }
+        }
+
+        function updateTypingIndicatorUI(roomData) {
+            const indicator = document.getElementById('typing-indicator');
+            const textEl = document.getElementById('typing-indicator-text');
+            if (!indicator || !activePartner || !roomData || !roomData.typingStatus) {
+                if (indicator) indicator.classList.add('hidden');
+                return;
+            }
+            const partnerTypingAt = roomData.typingStatus[activePartner.username] || 0;
+            const isTyping = (Date.now() - partnerTypingAt) < 4000;
+            if (isTyping) {
+                textEl.textContent = `${activePartner.nickname}님이 입력 중...`;
+                indicator.classList.remove('hidden');
+                const container = document.getElementById('messages-container');
+                container.scrollTop = container.scrollHeight;
+            } else {
+                indicator.classList.add('hidden');
+            }
+        }
+
+        function setMyTypingState(isTyping) {
+            if (!activeChatRoomId || !currentUserProfile) return;
+            const myUsername = currentUserProfile.username;
+            dbUpdateDoc('chatRooms', activeChatRoomId, {
+                [`typingStatus.${myUsername}`]: isTyping ? Date.now() : 0
+            }).catch(() => {});
+        }
+
+        window.openChatWithUser = async (partnerUsername) => {
+            if (!firebaseUser || !currentUserProfile) return;
+            const myUsername = currentUserProfile.username;
+            const partner = allUsersMap[partnerUsername] || {
+                username: partnerUsername,
+                nickname: `@${partnerUsername}`,
+                avatarColor: 'from-blue-500 to-cyan-500'
+            };
+
+            activePartner = partner;
+            const sortedUsernames = [myUsername, partnerUsername].sort();
+            const roomId = `${sortedUsernames[0]}__${sortedUsernames[1]}`;
+            activeChatRoomId = roomId;
+            cancelReply();
+
+            const headerAvatar = document.getElementById('chat-partner-avatar');
+            headerAvatar.className = `w-9 h-9 rounded-full bg-gradient-to-tr ${partner.avatarColor} flex items-center justify-center text-white font-bold text-base shadow-sm overflow-hidden`;
+            headerAvatar.innerHTML = renderAvatarInner(partner);
+            document.getElementById('chat-partner-nickname').textContent = partner.nickname;
+            updateActivePartnerStatusUI();
+
+            const introAvatar = document.getElementById('intro-avatar');
+            introAvatar.className = `w-16 h-16 mx-auto mb-2.5 rounded-full bg-gradient-to-tr ${partner.avatarColor} flex items-center justify-center text-white font-bold text-2xl shadow-md overflow-hidden`;
+            introAvatar.innerHTML = renderAvatarInner(partner);
+            document.getElementById('intro-nickname').textContent = partner.nickname;
+            document.getElementById('intro-username').textContent = `@${partner.username} · 다이렉트`;
+
+            showView('chat-view');
+            document.getElementById('message-input').focus();
+
+            try {
+                const roomData = await dbGetDoc('chatRooms', roomId);
+                updateTypingIndicatorUI(roomData);
+                if (roomData && roomData.unreadBy && roomData.unreadBy[myUsername]) {
+                    await dbUpdateDoc('chatRooms', roomId, {
+                        [`unreadBy.${myUsername}`]: false
+                    });
+                }
+            } catch (e) {}
+
+            subscribeRoomMessages(roomId);
+        };
+
+        window.closeChatRoom = () => {
+            setMyTypingState(false);
+            if (unsubMessages) {
+                unsubMessages();
+                unsubMessages = null;
+            }
+            activeChatRoomId = null;
+            activePartner = null;
+            cancelReply();
+            showView('inbox-view');
+        };
+
+        function subscribeRoomMessages(roomId) {
+            if (unsubMessages) unsubMessages();
+            const myUsername = currentUserProfile.username;
+
+            unsubMessages = dbSubscribeCollection('messages', (items) => {
+                const msgs = [];
+                items.forEach(data => {
+                    if (data.roomId === roomId) {
+                        msgs.push(data);
+
+                        if (data.senderId !== myUsername && !data.read) {
+                            dbUpdateDoc('messages', data.id, { read: true }).catch(() => {});
+                        }
+                    }
+                });
+
+                msgs.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+                currentRoomMessages = msgs;
+                renderMessages(msgs);
+            });
+        }
+
+        window.startReplyToMessage = (msgId) => {
+            const target = currentRoomMessages.find(m => m.id === msgId);
+            if (!target || target.deleted) return;
+            const senderName = target.senderId === currentUserProfile.username
+                ? '나'
+                : (activePartner?.nickname || `@${target.senderId}`);
+            const snippet = target.imageUrl ? '📷 사진' : (target.text || '');
+
+            replyingToMessage = {
+                id: target.id,
+                senderName: senderName,
+                text: snippet
+            };
+
+            document.getElementById('reply-preview-sender').textContent = `${senderName}에게 답장`;
+            document.getElementById('reply-preview-text').textContent = snippet;
+            document.getElementById('reply-preview-bar').classList.remove('hidden');
+            document.getElementById('message-input').focus();
+        };
+
+        window.cancelReply = () => {
+            replyingToMessage = null;
+            const bar = document.getElementById('reply-preview-bar');
+            if (bar) bar.classList.add('hidden');
+        };
+
+        window.unsendMessage = async (msgId) => {
+            if (!msgId || !currentUserProfile) return;
+            try {
+                await dbUpdateDoc('messages', msgId, {
+                    deleted: true,
+                    text: '전송이 취소된 메시지입니다.',
+                    imageUrl: ''
+                });
+                if (activeChatRoomId && currentRoomMessages.length > 0) {
+                    const lastMsg = currentRoomMessages[currentRoomMessages.length - 1];
+                    if (lastMsg && lastMsg.id === msgId) {
+                        await dbUpdateDoc('chatRooms', activeChatRoomId, {
+                            lastMessage: '전송이 취소된 메시지입니다.'
+                        });
+                    }
+                }
+                showToast("메시지 전송이 취소되었습니다.");
+            } catch (err) {
+                console.error("메시지 취소 오류:", err);
+                showToast("메시지 삭제 중 오류가 발생했습니다.");
+            }
+        };
+
+        window.openImageLightbox = (src) => {
+            if (!src) return;
+            document.getElementById('lightbox-img').src = src;
+            document.getElementById('image-lightbox-modal').classList.remove('hidden');
+        };
+
+        window.closeImageLightbox = () => {
+            document.getElementById('image-lightbox-modal').classList.add('hidden');
+            document.getElementById('lightbox-img').src = '';
+        };
+
+        function renderMessages(messages) {
+            const listEl = document.getElementById('messages-list');
+            const myUsername = currentUserProfile.username;
+
+            listEl.innerHTML = messages.map((msg) => {
+                const isMine = msg.senderId === myUsername;
+                const timeStr = formatClockTime(msg.createdAt);
+
+                if (msg.deleted) {
+                    return `
+                        <div class="flex flex-col ${isMine ? 'items-end' : 'items-start'}">
+                            <div class="px-3.5 py-2 rounded-2xl border border-gray-200 dark:border-zinc-700 text-gray-400 italic text-xs">
+                                전송이 취소된 메시지입니다.
+                            </div>
+                        </div>
+                    `;
+                }
+
+                const heartBadge = msg.liked
+                    ? `<span ondblclick="toggleMessageHeart('${msg.id}', ${msg.liked})" class="animate-heart-pop inline-flex items-center justify-center bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-full px-1.5 py-0.5 text-xs shadow-sm -mt-2.5 ${isMine ? 'mr-1 self-end' : 'ml-9 self-start'} cursor-pointer">❤️</span>`
+                    : '';
+
+                const replyQuoteHtml = msg.replyTo ? `
+                    <div class="mb-1 px-2.5 py-1.5 rounded-xl bg-gray-100/80 dark:bg-zinc-800/80 border-l-2 border-blue-400 text-[11px] text-gray-500 dark:text-gray-400 max-w-full truncate">
+                        <span class="font-semibold">${escapeHtml(msg.replyTo.senderName)}</span>: ${escapeHtml(msg.replyTo.text)}
+                    </div>
+                ` : '';
+
+                const bubbleBodyHtml = msg.imageUrl
+                    ? `<img src="${msg.imageUrl}" alt="전송된 사진" onclick="event.stopPropagation(); openImageLightbox('${msg.imageUrl}')" class="max-w-[210px] max-h-[240px] rounded-2xl object-cover cursor-zoom-in shadow-xs">`
+                    : escapeHtml(msg.text);
+
+                const bubbleWrapperClass = msg.imageUrl
+                    ? 'bubble-noselect cursor-pointer overflow-hidden rounded-2xl'
+                    : (isMine
+                        ? 'bubble-noselect cursor-pointer px-3.5 py-2.5 rounded-2xl rounded-br-sm bg-gradient-to-tr from-indigo-600 via-purple-600 to-pink-500 text-white text-sm leading-relaxed shadow-xs break-words'
+                        : 'bubble-noselect cursor-pointer px-3.5 py-2.5 rounded-2xl rounded-bl-sm bg-gray-100 dark:bg-zinc-800 text-gray-900 dark:text-gray-100 text-sm leading-relaxed break-words');
+
+                if (isMine) {
+                    const readStatusBadge = msg.read
+                        ? `<span class="text-[10px] font-medium text-gray-400">읽음</span>`
+                        : `<span class="text-[10px] font-semibold text-blue-500">안읽음</span>`;
+
+                    return `
+                        <div class="group flex flex-col items-end">
+                            ${replyQuoteHtml}
+                            <div class="flex items-end gap-1.5 max-w-[82%]">
+                                <div class="opacity-0 group-hover:opacity-100 focus-within:opacity-100 flex items-center gap-0.5 mb-1 transition">
+                                    <button type="button" onclick="startReplyToMessage('${msg.id}')" class="p-1 text-gray-400 hover:text-blue-500 text-xs" title="답장">
+                                        <i class="fa-solid fa-reply"></i>
+                                    </button>
+                                    <button type="button" onclick="unsendMessage('${msg.id}')" class="p-1 text-gray-400 hover:text-red-500 text-xs" title="전송 취소">
+                                        <i class="fa-regular fa-trash-can"></i>
+                                    </button>
+                                </div>
+                                <div class="flex flex-col items-end shrink-0 leading-tight mb-0.5">
+                                    ${readStatusBadge}
+                                    <span class="text-[10px] text-gray-400">${timeStr}</span>
+                                </div>
+                                <div ondblclick="toggleMessageHeart('${msg.id}', ${!!msg.liked})"
+                                     title="더블클릭하여 하트 공감"
+                                     class="${bubbleWrapperClass}">
+                                    ${bubbleBodyHtml}
+                                </div>
+                            </div>
+                            ${heartBadge}
+                        </div>
+                    `;
+                } else {
+                    const partner = activePartner || { nickname: 'P', avatarColor: 'from-gray-400 to-gray-600' };
+                    return `
+                        <div class="group flex flex-col items-start">
+                            <div class="${replyQuoteHtml ? 'ml-9' : ''}">${replyQuoteHtml}</div>
+                            <div class="flex items-end gap-2 max-w-[82%]">
+                                <div class="w-7 h-7 rounded-full bg-gradient-to-tr ${partner.avatarColor} flex items-center justify-center text-white font-bold text-xs shrink-0 mb-0.5 overflow-hidden">
+                                    ${renderAvatarInner(partner)}
+                                </div>
+                                <div ondblclick="toggleMessageHeart('${msg.id}', ${!!msg.liked})"
+                                     title="더블클릭하여 하트 공감"
+                                     class="${bubbleWrapperClass}">
+                                    ${bubbleBodyHtml}
+                                </div>
+                                <span class="text-[10px] text-gray-400 shrink-0 mb-1">${timeStr}</span>
+                                <button type="button" onclick="startReplyToMessage('${msg.id}')" class="opacity-0 group-hover:opacity-100 p-1 text-gray-400 hover:text-blue-500 text-xs mb-1 transition" title="답장">
+                                    <i class="fa-solid fa-reply"></i>
+                                </button>
+                            </div>
+                            ${heartBadge}
+                        </div>
+                    `;
+                }
+            }).join('');
+
+            const container = document.getElementById('messages-container');
+            container.scrollTop = container.scrollHeight;
+        }
+
+        window.toggleMessageHeart = async (msgId, currentLiked) => {
+            if (!firebaseUser) return;
+            try {
+                await dbUpdateDoc('messages', msgId, {
+                    liked: !currentLiked
+                });
+            } catch (err) {
+                console.error("하트 반응 오류:", err);
+            }
+        };
+
+        window.triggerChatImageInput = () => {
+            document.getElementById('chat-image-file').click();
+        };
+
+        document.getElementById('chat-image-file').addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            if (!file.type.startsWith('image/')) {
+                showToast("이미지 파일만 전송할 수 있습니다.");
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                const img = new Image();
+                img.onload = async () => {
+                    const maxDim = 640;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        if (w > h) {
+                            h = Math.round((h * maxDim) / w);
+                            w = maxDim;
+                        } else {
+                            w = Math.round((w * maxDim) / h);
+                            h = maxDim;
+                        }
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.78);
+                    await sendMessagePayload({ text: '', imageUrl: compressedDataUrl });
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+            e.target.value = '';
+        });
+
+        document.getElementById('message-input').addEventListener('input', (e) => {
+            const hasText = e.target.value.trim().length > 0;
+            if (!hasText) {
+                setMyTypingState(false);
+                return;
+            }
+            setMyTypingState(true);
+            clearTimeout(typingDebounceTimer);
+            typingDebounceTimer = setTimeout(() => {
+                setMyTypingState(false);
+            }, 3000);
+        });
+
+        document.getElementById('message-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const input = document.getElementById('message-input');
+            const text = input.value.trim();
+            if (!text || !activeChatRoomId || !activePartner || !currentUserProfile) return;
+
+            input.value = '';
+            setMyTypingState(false);
+            await sendMessagePayload({ text: text, imageUrl: '' });
+        });
+
+        async function sendMessagePayload({ text = '', imageUrl = '' }) {
+            const myUsername = currentUserProfile.username;
+            const partnerUsername = activePartner.username;
+            const roomId = activeChatRoomId;
+            const now = Date.now();
+            const replyData = replyingToMessage ? { ...replyingToMessage } : null;
+            cancelReply();
+
+            try {
+                await dbAddDoc('messages', {
+                    roomId: roomId,
+                    senderId: myUsername,
+                    text: text,
+                    imageUrl: imageUrl,
+                    replyTo: replyData,
+                    createdAt: now,
+                    read: false,
+                    liked: false,
+                    deleted: false
+                });
+
+                const roomPreview = imageUrl ? '📷 사진을 보냈습니다.' : text;
+                await dbSetDoc('chatRooms', roomId, {
+                    participants: [myUsername, partnerUsername].sort(),
+                    lastMessage: roomPreview,
+                    lastMessageTime: now,
+                    lastSenderId: myUsername,
+                    [`typingStatus.${myUsername}`]: 0,
+                    unreadBy: {
+                        [partnerUsername]: true,
+                        [myUsername]: false
+                    }
+                }, true);
+            } catch (err) {
+                console.error("메시지 전송 실패:", err);
+                showToast("메시지 전송에 실패했습니다.");
+            }
+        }
+
+        function formatClockTime(ts) {
+            if (!ts) return '';
+            const d = new Date(ts);
+            let hours = d.getHours();
+            const mins = String(d.getMinutes()).padStart(2, '0');
+            const ampm = hours >= 12 ? '오후' : '오전';
+            hours = hours % 12 || 12;
+            return `${ampm} ${hours}:${mins}`;
+        }
+
+        function formatRelativeTime(ts) {
+            if (!ts) return '';
+            const diffSec = Math.floor((Date.now() - ts) / 1000);
+            if (diffSec < 60) return '방금 전';
+            const diffMin = Math.floor(diffSec / 60);
+            if (diffMin < 60) return `${diffMin}분`;
+            const diffHour = Math.floor(diffMin / 60);
+            if (diffHour < 24) return `${diffHour}시간`;
+            const diffDay = Math.floor(diffHour / 24);
+            return `${diffDay}일`;
+        }
+
+        function escapeHtml(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // =========================================================================
+        // WebRTC 실시간 1:1 음성 통화 & 영상 통화 엔진
+        // =========================================================================
+        function playRingtone() {
+            stopRingtone();
+            const beep = () => {
+                try {
+                    const Ctx = window.AudioContext || window.webkitAudioContext;
+                    if (!Ctx) return;
+                    if (!audioCtx) audioCtx = new Ctx();
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(523.25, audioCtx.currentTime);
+                    osc.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.18);
+                    gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.45);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.46);
+                } catch (e) {}
+            };
+            beep();
+            ringtoneTimer = setInterval(beep, 1800);
+        }
+
+        function stopRingtone() {
+            if (ringtoneTimer) {
+                clearInterval(ringtoneTimer);
+                ringtoneTimer = null;
+            }
+        }
+
+        function startCallTimer() {
+            stopCallTimer();
+            callSeconds = 0;
+            const statusEl = document.getElementById('call-status-text');
+            statusEl.classList.remove('animate-pulse');
+            statusEl.textContent = '00:00';
+            callDurationTimer = setInterval(() => {
+                callSeconds++;
+                const mins = String(Math.floor(callSeconds / 60)).padStart(2, '0');
+                const secs = String(callSeconds % 60).padStart(2, '0');
+                statusEl.textContent = `${mins}:${secs}`;
+            }, 1000);
+        }
+
+        function stopCallTimer() {
+            if (callDurationTimer) {
+                clearInterval(callDurationTimer);
+                callDurationTimer = null;
+            }
+        }
+
+        function setupCallOverlayUI(partnerObj, callType, mode) {
+            const modal = document.getElementById('call-overlay-modal');
+            const avatarEl = document.getElementById('call-partner-avatar');
+            const nameEl = document.getElementById('call-partner-name');
+            const badgeEl = document.getElementById('call-type-badge');
+            const statusEl = document.getElementById('call-status-text');
+            const incomingBox = document.getElementById('incoming-call-actions');
+            const activeBox = document.getElementById('active-call-actions');
+            const camBtn = document.getElementById('toggle-cam-btn');
+
+            avatarEl.className = `w-24 h-24 rounded-full bg-gradient-to-tr ${partnerObj.avatarColor || 'from-pink-500 to-purple-600'} flex items-center justify-center text-white font-bold text-4xl shadow-2xl overflow-hidden ring-4 ring-white/15`;
+            avatarEl.innerHTML = renderAvatarInner(partnerObj);
+            nameEl.textContent = partnerObj.nickname || `@${partnerObj.username}`;
+            badgeEl.textContent = callType === 'video' ? '📹 영상 통화' : '📞 음성 통화';
+
+            document.getElementById('remote-video').classList.add('hidden');
+            document.getElementById('local-video-box').classList.add('hidden');
+            document.getElementById('call-bg-gradient').classList.remove('opacity-20');
+            document.getElementById('call-bg-gradient').classList.add('opacity-95');
+            document.getElementById('call-profile-area').classList.remove('hidden');
+
+            camBtn.classList.toggle('hidden', callType !== 'video');
+
+            if (mode === 'incoming') {
+                statusEl.textContent = '통화 요청이 도착했습니다...';
+                statusEl.classList.add('animate-pulse');
+                incomingBox.classList.remove('hidden');
+                activeBox.classList.add('hidden');
+            } else {
+                statusEl.textContent = '상대방을 호출하는 중...';
+                statusEl.classList.add('animate-pulse');
+                incomingBox.classList.add('hidden');
+                activeBox.classList.remove('hidden');
+            }
+
+            modal.classList.remove('hidden');
+        }
+
+        async function acquireUserMedia(callType) {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                throw new Error("이 브라우저에서는 마이크/카메라 통화를 지원하지 않습니다.");
+            }
+            const constraints = {
+                audio: true,
+                video: callType === 'video' ? { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } } : false
+            };
+            localMediaStream = await navigator.mediaDevices.getUserMedia(constraints);
+            if (callType === 'video') {
+                const localVid = document.getElementById('local-video');
+                localVid.srcObject = localMediaStream;
+                document.getElementById('local-video-box').classList.remove('hidden');
+            }
+            return localMediaStream;
+        }
+
+        function createPeerConnection(callId, isCaller) {
+            processedIceSet.clear();
+            const pc = new RTCPeerConnection(rtcConfig);
+            remoteMediaStream = new MediaStream();
+
+            const remoteVid = document.getElementById('remote-video');
+            remoteVid.srcObject = remoteMediaStream;
+
+            if (localMediaStream) {
+                localMediaStream.getTracks().forEach(track => {
+                    pc.addTrack(track, localMediaStream);
+                });
+            }
+
+            pc.ontrack = (event) => {
+                event.streams[0].getTracks().forEach(track => {
+                    remoteMediaStream.addTrack(track);
+                });
+                if (activeCallSession && activeCallSession.type === 'video') {
+                    remoteVid.classList.remove('hidden');
+                    document.getElementById('call-bg-gradient').classList.remove('opacity-95');
+                    document.getElementById('call-bg-gradient').classList.add('opacity-20');
+                }
+            };
+
+            const candidateQueue = [];
+            let iceFlushTimer = null;
+
+            pc.onicecandidate = (event) => {
+                if (!event.candidate) return;
+                candidateQueue.push(JSON.stringify(event.candidate.toJSON()));
+                clearTimeout(iceFlushTimer);
+                iceFlushTimer = setTimeout(async () => {
+                    try {
+                        const docSnap = await dbGetDoc('calls', callId);
+                        if (!docSnap) return;
+                        const field = isCaller ? 'callerCandidates' : 'calleeCandidates';
+                        const existing = Array.isArray(docSnap[field]) ? docSnap[field] : [];
+                        const merged = Array.from(new Set([...existing, ...candidateQueue]));
+                        candidateQueue.length = 0;
+                        await dbUpdateDoc('calls', callId, { [field]: merged });
+                    } catch (e) {}
+                }, 250);
+            };
+
+            pc.onconnectionstatechange = () => {
+                if (pc.connectionState === 'connected') {
+                    stopRingtone();
+                    startCallTimer();
+                } else if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed') {
+                    endCurrentCall(true);
+                }
+            };
+
+            return pc;
+        }
+
+        window.startCall = async (callType = 'audio') => {
+            if (!currentUserProfile || !activePartner) return;
+            if (activeCallSession) {
+                showToast("이미 진행 중인 통화가 있습니다.");
+                return;
+            }
+
+            const myUsername = currentUserProfile.username;
+            const partnerUsername = activePartner.username;
+            const callId = `call_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+            isMicMuted = false;
+            isCamOff = false;
+            updateCallControlButtonsUI();
+            setupCallOverlayUI(activePartner, callType, 'outgoing');
+            playRingtone();
+
+            try {
+                await acquireUserMedia(callType);
+                peerConnection = createPeerConnection(callId, true);
+
+                const offer = await peerConnection.createOffer();
+                await peerConnection.setLocalDescription(offer);
+
+                activeCallSession = {
+                    id: callId,
+                    callerId: myUsername,
+                    calleeId: partnerUsername,
+                    type: callType,
+                    status: 'ringing',
+                    isCaller: true
+                };
+
+                await dbSetDoc('calls', callId, {
+                    callerId: myUsername,
+                    calleeId: partnerUsername,
+                    type: callType,
+                    status: 'ringing',
+                    offer: JSON.stringify(offer),
+                    answer: '',
+                    callerCandidates: [],
+                    calleeCandidates: [],
+                    createdAt: Date.now()
+                });
+            } catch (err) {
+                console.error("통화 발신 실패:", err);
+                showToast(err.message || "마이크/카메라 권한을 허용해주세요.");
+                cleanupCallResources();
+            }
+        };
+
+        function subscribeIncomingCalls() {
+            if (unsubCalls) unsubCalls();
+            const myUsername = currentUserProfile.username;
+
+            unsubCalls = dbSubscribeCollection('calls', async (items) => {
+                const now = Date.now();
+                // 1. 새로운 착신 통화 감지
+                if (!activeCallSession) {
+                    const incoming = items
+                        .filter(c => c.calleeId === myUsername && c.status === 'ringing' && (now - (c.createdAt || 0)) < 45000)
+                        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0];
+
+                    if (incoming) {
+                        const callerProfile = allUsersMap[incoming.callerId] || {
+                            username: incoming.callerId,
+                            nickname: `@${incoming.callerId}`,
+                            avatarColor: 'from-blue-500 to-cyan-500'
+                        };
+                        activeCallSession = {
+                            ...incoming,
+                            isCaller: false
+                        };
+                        setupCallOverlayUI(callerProfile, incoming.type || 'audio', 'incoming');
+                        playRingtone();
+                    }
+                    return;
+                }
+
+                // 2. 현재 진행 중인 통화 세션 상태 동기화
+                const currentDoc = items.find(c => c.id === activeCallSession.id);
+                if (!currentDoc) return;
+
+                if (currentDoc.status === 'ended' || currentDoc.status === 'rejected') {
+                    const msg = currentDoc.status === 'rejected' ? "상대방이 통화를 거절했습니다." : "통화가 종료되었습니다.";
+                    cleanupCallResources();
+                    showToast(msg);
+                    return;
+                }
+
+                // 발신자: 상대방이 수락(answer)한 경우 처리
+                if (activeCallSession.isCaller && currentDoc.status === 'connected' && currentDoc.answer && peerConnection) {
+                    if (!peerConnection.currentRemoteDescription) {
+                        try {
+                            stopRingtone();
+                            const answerDesc = JSON.parse(currentDoc.answer);
+                            await peerConnection.setRemoteDescription(new RTCSessionDescription(answerDesc));
+                            startCallTimer();
+                        } catch (e) {
+                            console.error("Answer 적용 오류:", e);
+                        }
+                    }
+                }
+
+                // ICE Candidate 교환 처리
+                if (peerConnection && peerConnection.remoteDescription) {
+                    const remoteCandidates = activeCallSession.isCaller
+                        ? (currentDoc.calleeCandidates || [])
+                        : (currentDoc.callerCandidates || []);
+
+                    for (const rawCand of remoteCandidates) {
+                        if (!processedIceSet.has(rawCand)) {
+                            processedIceSet.add(rawCand);
+                            try {
+                                await peerConnection.addIceCandidate(new RTCIceCandidate(JSON.parse(rawCand)));
+                            } catch (e) {}
+                        }
+                    }
+                }
+            });
+        }
+
+        window.acceptIncomingCall = async () => {
+            if (!activeCallSession || activeCallSession.isCaller) return;
+            stopRingtone();
+
+            const callId = activeCallSession.id;
+            const callType = activeCallSession.type || 'audio';
+
+            document.getElementById('incoming-call-actions').classList.add('hidden');
+            document.getElementById('active-call-actions').classList.remove('hidden');
+            document.getElementById('call-status-text').textContent = '연결 중...';
+
+            try {
+                const latestCall = await dbGetDoc('calls', callId);
+                if (!latestCall || latestCall.status !== 'ringing') {
+                    showToast("이미 종료된 통화 요청입니다.");
+                    cleanupCallResources();
+                    return;
+                }
+
+                await acquireUserMedia(callType);
+                peerConnection = createPeerConnection(callId, false);
+
+                const offerDesc = JSON.parse(latestCall.offer);
+                await peerConnection.setRemoteDescription(new RTCSessionDescription(offerDesc));
+
+                const answer = await peerConnection.createAnswer();
+                await peerConnection.setLocalDescription(answer);
+
+                await dbUpdateDoc('calls', callId, {
+                    status: 'connected',
+                    answer: JSON.stringify(answer)
+                });
+
+                // 기존에 먼저 도착해 있던 발신자 ICE 후보 적용
+                for (const rawCand of (latestCall.callerCandidates || [])) {
+                    if (!processedIceSet.has(rawCand)) {
+                        processedIceSet.add(rawCand);
+                        await peerConnection.addIceCandidate(new RTCIceCandidate(JSON.parse(rawCand))).catch(() => {});
+                    }
+                }
+
+                startCallTimer();
+            } catch (err) {
+                console.error("통화 수락 실패:", err);
+                showToast(err.message || "마이크/카메라 권한을 확인해주세요.");
+                await endCurrentCall(true);
+            }
+        };
+
+        window.rejectIncomingCall = async () => {
+            if (!activeCallSession) return;
+            const callId = activeCallSession.id;
+            cleanupCallResources();
+            await dbUpdateDoc('calls', callId, { status: 'rejected' }).catch(() => {});
+            showToast("통화를 거절했습니다.");
+        };
+
+        window.endCurrentCall = async (notifyRemote = true) => {
+            const callId = activeCallSession?.id;
+            cleanupCallResources();
+            if (notifyRemote && callId) {
+                await dbUpdateDoc('calls', callId, { status: 'ended' }).catch(() => {});
+            }
+        };
+
+        function cleanupCallResources() {
+            stopRingtone();
+            stopCallTimer();
+            if (peerConnection) {
+                try { peerConnection.close(); } catch (e) {}
+                peerConnection = null;
+            }
+            if (localMediaStream) {
+                localMediaStream.getTracks().forEach(t => t.stop());
+                localMediaStream = null;
+            }
+            remoteMediaStream = null;
+            activeCallSession = null;
+            processedIceSet.clear();
+
+            const modal = document.getElementById('call-overlay-modal');
+            if (modal) modal.classList.add('hidden');
+            const remoteVid = document.getElementById('remote-video');
+            if (remoteVid) remoteVid.srcObject = null;
+            const localVid = document.getElementById('local-video');
+            if (localVid) localVid.srcObject = null;
+        }
+
+        function updateCallControlButtonsUI() {
+            const micBtn = document.getElementById('toggle-mic-btn');
+            const camBtn = document.getElementById('toggle-cam-btn');
+            if (micBtn) {
+                micBtn.querySelector('span').className = `w-12 h-12 rounded-full ${isMicMuted ? 'bg-red-500 text-white' : 'bg-white/15 hover:bg-white/25'} flex items-center justify-center text-lg transition`;
+                micBtn.querySelector('i').className = isMicMuted ? 'fa-solid fa-microphone-slash' : 'fa-solid fa-microphone';
+            }
+            if (camBtn) {
+                camBtn.querySelector('span').className = `w-12 h-12 rounded-full ${isCamOff ? 'bg-red-500 text-white' : 'bg-white/15 hover:bg-white/25'} flex items-center justify-center text-lg transition`;
+                camBtn.querySelector('i').className = isCamOff ? 'fa-solid fa-video-slash' : 'fa-solid fa-video';
+            }
+        }
+
+        window.toggleCallMic = () => {
+            if (!localMediaStream) return;
+            isMicMuted = !isMicMuted;
+            localMediaStream.getAudioTracks().forEach(t => { t.enabled = !isMicMuted; });
+            updateCallControlButtonsUI();
+        };
+
+        window.toggleCallCamera = () => {
+            if (!localMediaStream) return;
+            isCamOff = !isCamOff;
+            localMediaStream.getVideoTracks().forEach(t => { t.enabled = !isCamOff; });
+            updateCallControlButtonsUI();
+        };
+
+        // =========================================================================
+        // 애플리케이션 초기 구동
+        // =========================================================================
+        (async function bootstrapApp() {
+            loadSavedAccounts();
+            renderSavedAccountsOnAuth();
+
+            try {
+                await ensureFirebaseAuth();
+                const sessionUsername = sessionStorage.getItem('instadm_session_username');
+                if (sessionUsername) {
+                    const existingProfile = await dbGetDoc('users', sessionUsername);
+                    if (existingProfile) {
+                        currentUserProfile = existingProfile;
+                        enterInbox();
+                        return;
+                    }
+                }
+            } catch (e) {
+                console.warn("초기 세션 복원 건너뜀:", e);
+            }
+
+            showView('auth-view');
+        })();
+    </script>
+</body>
+</html>
+```
