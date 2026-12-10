@@ -95,360 +95,26 @@
         </div>
 
         <!-- =====================================================================
-             [VIEW 1] 로그인 & 회원가입 화면 (Auth View)
-             ===================================================================== -->
-        <div id="auth-view" class="flex-1 flex flex-col justify-between p-6 overflow-y-auto">
-            <div class="flex items-center justify-between">
-                <span id="cloud-sync-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 text-[11px] font-semibold">
-                    <span id="cloud-sync-dot" class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
-                    <span id="cloud-sync-text">실시간 서버 연결 중...</span>
-                </span>
-                <button type="button" onclick="toggleDarkMode()" class="p-2.5 rounded-full bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-zinc-700 transition" title="테마 전환">
-                    <i class="fa-solid fa-moon dark:hidden"></i>
-                    <i class="fa-solid fa-sun hidden dark:inline text-amber-400"></i>
-                </button>
-            </div>
-
-            <div class="my-auto w-full max-w-sm mx-auto">
-                <div class="text-center mb-6">
-                    <h1 class="text-4xl font-extrabold tracking-tight bg-gradient-to-tr from-amber-500 via-pink-500 to-purple-600 bg-clip-text text-transparent pb-1">다이렉트</h1>
-                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">어느 기기에서든 내 아이디로 실시간 1:1 메시지</p>
-                </div>
-
-                <!-- 저장된 계정 빠른 로그인 영역 -->
-                <div id="saved-accounts-box" class="hidden mb-5 p-3 rounded-2xl bg-gray-50 dark:bg-zinc-800/70 border border-gray-200/80 dark:border-zinc-700/80">
-                    <p class="text-[11px] font-semibold text-gray-500 dark:text-gray-400 mb-2 px-1">저장된 계정으로 빠른 로그인</p>
-                    <div id="saved-accounts-list" class="space-y-1.5"></div>
-                </div>
-
-                <!-- 로그인 폼 -->
-                <form id="login-form" class="space-y-3" autocomplete="on">
-                    <div>
-                        <div class="relative">
-                            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm font-medium">@</span>
-                            <input type="text" id="login-username" name="username" autocomplete="username" required placeholder="사용자 아이디 (예: minsu)"
-                                class="w-full pl-8 pr-3.5 py-3 rounded-xl bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-sm focus:outline-none focus:border-blue-500 transition">
-                        </div>
-                    </div>
-                    <div>
-                        <input type="password" id="login-password" name="password" autocomplete="current-password" required placeholder="비밀번호"
-                            class="w-full px-3.5 py-3 rounded-xl bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-sm focus:outline-none focus:border-blue-500 transition">
-                    </div>
-                    <button type="submit" id="login-btn"
-                        class="w-full py-3 rounded-xl bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white font-semibold text-sm shadow-md shadow-blue-500/20 transition active:scale-[0.99]">
-                        로그인
-                    </button>
-                </form>
-
-                <!-- 회원가입 폼 -->
-                <form id="signup-form" class="space-y-3 hidden" autocomplete="on">
-                    <div>
-                        <div class="relative">
-                            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-sm font-medium">@</span>
-                            <input type="text" id="signup-username" name="username" autocomplete="username" required placeholder="사용자 아이디 (영문/숫자/밑줄)"
-                                class="w-full pl-8 pr-3.5 py-2.5 rounded-xl bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-sm focus:outline-none focus:border-blue-500 transition">
-                        </div>
-                        <p class="text-[11px] text-gray-400 mt-1 ml-1">다른 기기에서도 이 @아이디로 대화 내역이 동기화됩니다.</p>
-                    </div>
-                    <div>
-                        <input type="text" id="signup-nickname" required placeholder="표시 이름 (닉네임, 예: 김민수)"
-                            class="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-sm focus:outline-none focus:border-blue-500 transition">
-                    </div>
-                    <div>
-                        <input type="password" id="signup-password" name="new-password" autocomplete="new-password" required minlength="4" placeholder="비밀번호 (4자 이상)"
-                            class="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-sm focus:outline-none focus:border-blue-500 transition">
-                    </div>
-                    <div>
-                        <input type="email" id="signup-email" placeholder="복구용 이메일 (선택사항)"
-                            class="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-sm focus:outline-none focus:border-blue-500 transition">
-                    </div>
-
-                    <div class="pt-1">
-                        <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-2">프로필 아바타 컬러 (가입 후 사진 변경 가능)</label>
-                        <div class="flex items-center justify-between gap-2" id="avatar-color-picker">
-                            <button type="button" data-color="from-pink-500 to-rose-500" class="color-opt w-9 h-9 rounded-full bg-gradient-to-tr from-pink-500 to-rose-500 ring-2 ring-offset-2 ring-blue-500 dark:ring-offset-zinc-900 transition"></button>
-                            <button type="button" data-color="from-purple-500 to-indigo-600" class="color-opt w-9 h-9 rounded-full bg-gradient-to-tr from-purple-500 to-indigo-600 transition"></button>
-                            <button type="button" data-color="from-blue-500 to-cyan-500" class="color-opt w-9 h-9 rounded-full bg-gradient-to-tr from-blue-500 to-cyan-500 transition"></button>
-                            <button type="button" data-color="from-emerald-400 to-teal-600" class="color-opt w-9 h-9 rounded-full bg-gradient-to-tr from-emerald-400 to-teal-600 transition"></button>
-                            <button type="button" data-color="from-amber-400 to-orange-500" class="color-opt w-9 h-9 rounded-full bg-gradient-to-tr from-amber-400 to-orange-500 transition"></button>
-                            <button type="button" data-color="from-zinc-700 to-zinc-900" class="color-opt w-9 h-9 rounded-full bg-gradient-to-tr from-zinc-700 to-zinc-900 transition"></button>
-                        </div>
-                    </div>
-
-                    <div class="pt-1">
-                        <label class="flex items-center justify-between gap-2 text-xs text-gray-600 dark:text-gray-300 bg-gray-50 dark:bg-zinc-800/80 px-3 py-2.5 rounded-xl border border-gray-200 dark:border-zinc-700 cursor-pointer">
-                            <span class="flex items-center gap-2">
-                                <input type="checkbox" id="signup-privacy-agree" required class="w-4 h-4 rounded text-blue-500 focus:ring-blue-500">
-                                <span><strong class="text-blue-500">[필수]</strong> 개인정보처리방침 동의</span>
-                            </span>
-                            <button type="button" onclick="openPrivacyModal()" class="text-[11px] font-semibold text-gray-500 dark:text-gray-400 underline hover:text-blue-500">내용 보기</button>
-                        </label>
-                    </div>
-
-                    <button type="submit" id="signup-btn"
-                        class="w-full py-3 rounded-xl bg-gradient-to-r from-pink-500 via-purple-500 to-indigo-600 hover:opacity-95 text-white font-semibold text-sm shadow-md transition active:scale-[0.99]">
-                        가입하고 시작하기
-                    </button>
-                </form>
-
-                <div class="mt-6 text-center text-xs text-gray-500 dark:text-gray-400">
-                    <span id="auth-toggle-text">계정이 없으신가요? <button type="button" onclick="toggleAuthMode()" class="text-blue-500 font-semibold hover:underline ml-1">회원가입</button></span>
-                </div>
-            </div>
-
-            <div class="text-center text-[11px] text-gray-400 space-y-1">
-                <p>다이렉트 실시간 메신저 · 다중 기기 동기화 지원</p>
-                <p>
-                    <button type="button" onclick="openPrivacyModal()" class="underline hover:text-gray-600 dark:hover:text-gray-200 transition">개인정보처리방침</button>
-                </p>
-            </div>
-        </div>
-
-        <!-- =====================================================================
-             [VIEW 2] DM 인박스 & 유저 검색 화면 (Inbox View)
-             ===================================================================== -->
-        <div id="inbox-view" class="hidden flex-1 flex flex-col overflow-hidden">
-            <header class="px-4 py-3.5 border-b border-gray-100 dark:border-zinc-800 flex items-center justify-between shrink-0">
-                <div class="flex items-center gap-2.5">
-                    <button type="button" onclick="openMyPage()" id="my-avatar-badge" class="w-9 h-9 rounded-full bg-gradient-to-tr from-pink-500 to-purple-600 flex items-center justify-center text-white font-bold text-sm shadow-sm hover:opacity-90 transition overflow-hidden" title="마이페이지">
-                        U
-                    </button>
-                    <button type="button" id="account-switcher-trigger" onclick="openAccountSwitcherModal()" class="text-left group py-1 px-1.5 -ml-1 rounded-xl hover:bg-gray-100/80 dark:hover:bg-zinc-800/80 cursor-pointer transition">
-                        <div class="flex items-center gap-1.5">
-                            <h2 id="my-username-header" class="font-bold text-base tracking-tight leading-none group-hover:text-blue-500 transition">@username</h2>
-                            <i class="fa-solid fa-chevron-down text-[11px] text-gray-500 group-hover:text-blue-500 transition"></i>
-                        </div>
-                        <p id="my-nickname-sub" class="text-[11px] text-gray-400 mt-0.5">내 닉네임</p>
-                    </button>
-                </div>
-
-                <div class="flex items-center gap-1">
-                    <button type="button" id="notif-bell-btn" onclick="toggleSiteNotifications()" class="relative p-2.5 rounded-full hover:bg-gray-100 dark:hover:bg-zinc-800 text-gray-700 dark:text-gray-200 transition" title="알림 설정">
-                        <i id="notif-bell-icon" class="fa-regular fa-bell text-lg"></i>
-                        <span id="notif-status-dot" class="hidden absolute top-2 right-2 w-2 h-2 rounded-full bg-emerald-500"></span>
-                    </button>
-                    <button type="button" onclick="openMyPage()" class="p-2.5 rounded-full hover:bg-gray-100 dark:hover:bg-zinc-800 text-gray-700 dark:text-gray-200 transition" title="마이페이지 (프로필/프사 변경)">
-                        <i class="fa-regular fa-user text-lg"></i>
-                    </button>
-                    <button type="button" onclick="openUserSearchModal()" class="p-2.5 rounded-full hover:bg-gray-100 dark:hover:bg-zinc-800 text-gray-700 dark:text-gray-200 transition" title="새 메시지">
-                        <i class="fa-regular fa-pen-to-square text-lg"></i>
-                    </button>
-                    <button type="button" onclick="toggleDarkMode()" class="p-2.5 rounded-full hover:bg-gray-100 dark:hover:bg-zinc-800 text-gray-600 dark:text-gray-300 transition" title="테마 전환">
-                        <i class="fa-solid fa-moon dark:hidden"></i>
-                        <i class="fa-solid fa-sun hidden dark:inline text-amber-400"></i>
-                    </button>
-                </div>
-            </header>
-
-            <div class="px-4 py-2.5 shrink-0">
-                <div class="relative">
-                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
-                    <input type="text" id="inbox-search-input" placeholder="대화 또는 @사용자 검색"
-                        class="w-full pl-9 pr-4 py-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40 transition">
-                </div>
-            </div>
-
-            <div class="px-4 py-2 border-b border-gray-100 dark:border-zinc-800/80 shrink-0">
-                <p class="text-[11px] font-semibold text-gray-400 mb-2">가입된 친구 · 탭하여 대화 시작</p>
-                <div id="quick-users-bar" class="flex items-center gap-3 overflow-x-auto pb-1">
-                </div>
-            </div>
-
-            <div class="px-4 pt-3 pb-1 flex items-center justify-between shrink-0">
-                <span class="text-sm font-bold">메시지</span>
-                <button type="button" onclick="openUserSearchModal()" class="text-xs font-semibold text-blue-500 hover:underline">+ 새 채팅</button>
-            </div>
-
-            <div id="chat-rooms-list" class="flex-1 overflow-y-auto px-2 py-1 space-y-0.5">
-            </div>
-        </div>
-
-        <!-- =====================================================================
-             [VIEW 3] 다이렉트 실시간 1:1 채팅창 (Chat View)
-             ===================================================================== -->
-        <div id="chat-view" class="hidden flex-1 flex flex-col overflow-hidden">
-            <header class="px-3 py-3 border-b border-gray-100 dark:border-zinc-800 flex items-center justify-between shrink-0 bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md">
-                <div class="flex items-center gap-2.5">
-                    <button type="button" onclick="closeChatRoom()" class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-zinc-800 transition">
-                        <i class="fa-solid fa-arrow-left text-base"></i>
-                    </button>
-                    <div class="relative">
-                        <div id="chat-partner-avatar" class="w-9 h-9 rounded-full bg-gradient-to-tr from-blue-500 to-cyan-500 flex items-center justify-center text-white font-bold text-sm overflow-hidden">
-                            P
-                        </div>
-                        <span id="chat-partner-online-dot" class="hidden absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-500 border-2 border-white dark:border-zinc-900"></span>
-                    </div>
-                    <div>
-                        <h3 id="chat-partner-nickname" class="font-bold text-sm leading-tight">상대방 닉네임</h3>
-                        <p id="chat-partner-username" class="text-[11px] text-gray-400">@partner</p>
-                    </div>
-                </div>
-                <div class="flex items-center gap-1 text-gray-700 dark:text-gray-200">
-                    <button type="button" onclick="startCall('audio')" class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-zinc-800 transition" title="음성 통화">
-                        <i class="fa-solid fa-phone text-base"></i>
-                    </button>
-                    <button type="button" onclick="startCall('video')" class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-zinc-800 transition" title="영상 통화">
-                        <i class="fa-solid fa-video text-base"></i>
-                    </button>
-                </div>
-            </header>
-
-            <div id="messages-container" class="flex-1 overflow-y-auto px-4 py-4 space-y-2.5 flex flex-col">
-                <div id="chat-partner-intro" class="text-center py-6 mb-2">
-                    <div id="intro-avatar" class="w-16 h-16 mx-auto mb-2.5 rounded-full bg-gradient-to-tr from-pink-500 to-purple-600 flex items-center justify-center text-white font-bold text-2xl shadow-md overflow-hidden">
-                        P
-                    </div>
-                    <h4 id="intro-nickname" class="font-bold text-base">상대방</h4>
-                    <p id="intro-username" class="text-xs text-gray-400">@username · 다이렉트</p>
-                </div>
-
-                <div id="messages-list" class="space-y-2.5 flex flex-col"></div>
-
-                <div id="typing-indicator" class="hidden flex items-center gap-2 pt-1">
-                    <div class="px-3.5 py-2.5 rounded-2xl rounded-bl-sm bg-gray-100 dark:bg-zinc-800 inline-flex items-center gap-1">
-                        <span class="w-1.5 h-1.5 rounded-full bg-gray-400 typing-dot"></span>
-                        <span class="w-1.5 h-1.5 rounded-full bg-gray-400 typing-dot"></span>
-                        <span class="w-1.5 h-1.5 rounded-full bg-gray-400 typing-dot"></span>
-                    </div>
-                    <span id="typing-indicator-text" class="text-[11px] text-gray-400">입력 중...</span>
-                </div>
-            </div>
-
-            <div id="reply-preview-bar" class="hidden px-4 py-2 bg-gray-50 dark:bg-zinc-800/90 border-t border-gray-100 dark:border-zinc-800 flex items-center justify-between text-xs shrink-0">
-                <div class="min-w-0 pr-2 border-l-2 border-blue-500 pl-2.5">
-                    <p id="reply-preview-sender" class="font-semibold text-blue-500 truncate">상대방에게 답장</p>
-                    <p id="reply-preview-text" class="text-gray-500 dark:text-gray-400 truncate mt-0.5">원본 메시지 내용</p>
-                </div>
-                <button type="button" onclick="cancelReply()" class="p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition">
-                    <i class="fa-solid fa-xmark"></i>
-                </button>
-            </div>
-
-            <!-- 하단 메시지 입력창 (사진 첨부 + 텍스트 + 종이비행기 전송 버튼) -->
-            <div class="p-3 border-t border-gray-100 dark:border-zinc-800 bg-white dark:bg-zinc-900 shrink-0">
-                <input type="file" id="chat-image-file" accept="image/*" class="hidden">
-                <form id="message-form" class="w-full flex items-center gap-1.5 bg-gray-100 dark:bg-zinc-800 rounded-full pl-3 pr-1.5 py-1.5 border border-transparent focus-within:border-gray-300 dark:focus-within:border-zinc-700 transition">
-                    <button type="button" onclick="triggerChatImageInput()" class="shrink-0 text-gray-500 dark:text-gray-300 hover:text-blue-500 transition p-1.5" title="사진 보내기">
-                        <i class="fa-regular fa-image text-base"></i>
-                    </button>
-                    <input type="text" id="message-input" autocomplete="off" placeholder="메시지 보내기..."
-                        class="flex-1 min-w-0 bg-transparent text-sm py-1.5 focus:outline-none">
-                    <button type="submit" id="send-btn" class="shrink-0 w-9 h-9 rounded-full bg-gradient-to-tr from-blue-500 to-indigo-600 text-white flex items-center justify-center shadow-sm hover:opacity-90 active:scale-95 transition" title="전송">
-                        <i class="fa-solid fa-paper-plane text-xs -ml-0.5"></i>
-                    </button>
-                </form>
-            </div>
-        </div>
-
-        <!-- =====================================================================
-             [VIEW 4] 마이페이지 & 프로필 사진(프사) 변경 화면 (MyPage View)
-             ===================================================================== -->
-        <div id="mypage-view" class="hidden flex-1 flex flex-col overflow-hidden">
-            <header class="px-3 py-3.5 border-b border-gray-100 dark:border-zinc-800 flex items-center justify-between shrink-0">
-                <div class="flex items-center gap-2">
-                    <button type="button" onclick="closeMyPage()" class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-zinc-800 transition">
-                        <i class="fa-solid fa-arrow-left text-base"></i>
-                    </button>
-                    <h3 class="font-bold text-base">마이페이지 · 프로필 편집</h3>
-                </div>
-                <button type="button" onclick="saveMyProfileChanges()" id="save-profile-btn" class="text-sm font-bold text-blue-500 hover:text-blue-600 px-2.5 py-1 rounded-lg">
-                    완료
-                </button>
-            </header>
-
-            <div class="flex-1 overflow-y-auto p-5 space-y-6">
-                <div class="flex flex-col items-center text-center">
-                    <input type="file" id="mypage-avatar-file" accept="image/*" class="hidden">
-
-                    <div onclick="triggerAvatarFileInput()" class="relative group cursor-pointer" title="클릭하여 내 사진 선택">
-                        <div id="mypage-avatar-preview" class="w-24 h-24 rounded-full bg-gradient-to-tr from-pink-500 to-rose-500 flex items-center justify-center text-white font-bold text-4xl shadow-lg overflow-hidden transition-all border-2 border-white dark:border-zinc-800">
-                            U
-                        </div>
-                        <span class="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-blue-500 text-white flex items-center justify-center shadow-md border-2 border-white dark:border-zinc-900 group-hover:scale-105 transition">
-                            <i class="fa-solid fa-camera text-xs"></i>
-                        </span>
-                    </div>
-
-                    <p id="mypage-username-label" class="font-bold text-sm mt-3">@username</p>
-
-                    <div class="flex items-center gap-2 mt-2.5">
-                        <button type="button" onclick="triggerAvatarFileInput()" class="px-3.5 py-1.5 rounded-full bg-blue-500 hover:bg-blue-600 text-white text-xs font-semibold shadow-sm transition flex items-center gap-1.5">
-                            <i class="fa-regular fa-image"></i> 내 사진 업로드
-                        </button>
-                        <button type="button" id="mypage-remove-photo-btn" onclick="removeUploadedAvatarPhoto()" class="hidden px-3 py-1.5 rounded-full bg-gray-100 dark:bg-zinc-800 hover:bg-red-50 dark:hover:bg-red-950/40 text-gray-600 dark:text-gray-300 hover:text-red-500 text-xs font-semibold transition">
-                            사진 제거
-                        </button>
-                    </div>
-                    <p class="text-[11px] text-gray-400 mt-1.5">사진을 업로드하거나 아래 기본 이모지/배경색을 선택하세요</p>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-semibold text-gray-500 dark:text-gray-400 mb-2">기본 프사 아이콘 선택</label>
-                    <div id="mypage-icon-picker" class="grid grid-cols-6 gap-2">
-                        <button type="button" data-icon="" class="icon-opt py-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-xs font-bold hover:bg-gray-200 dark:hover:bg-zinc-700 transition">이니셜</button>
-                        <button type="button" data-icon="😎" class="icon-opt py-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-lg hover:bg-gray-200 dark:hover:bg-zinc-700 transition">😎</button>
-                        <button type="button" data-icon="🐱" class="icon-opt py-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-lg hover:bg-gray-200 dark:hover:bg-zinc-700 transition">🐱</button>
-                        <button type="button" data-icon="🐶" class="icon-opt py-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-lg hover:bg-gray-200 dark:hover:bg-zinc-700 transition">🐶</button>
-                        <button type="button" data-icon="🦊" class="icon-opt py-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-lg hover:bg-gray-200 dark:hover:bg-zinc-700 transition">🦊</button>
-                        <button type="button" data-icon="🐰" class="icon-opt py-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-lg hover:bg-gray-200 dark:hover:bg-zinc-700 transition">🐰</button>
-                        <button type="button" data-icon="🌟" class="icon-opt py-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-lg hover:bg-gray-200 dark:hover:bg-zinc-700 transition">🌟</button>
-                        <button type="button" data-icon="🔥" class="icon-opt py-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-lg hover:bg-gray-200 dark:hover:bg-zinc-700 transition">🔥</button>
-                        <button type="button" data-icon="💜" class="icon-opt py-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-lg hover:bg-gray-200 dark:hover:bg-zinc-700 transition">💜</button>
-                        <button type="button" data-icon="🌸" class="icon-opt py-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-lg hover:bg-gray-200 dark:hover:bg-zinc-700 transition">🌸</button>
-                        <button type="button" data-icon="🚀" class="icon-opt py-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-lg hover:bg-gray-200 dark:hover:bg-zinc-700 transition">🚀</button>
-                        <button type="button" data-icon="🎮" class="icon-opt py-2 rounded-xl bg-gray-100 dark:bg-zinc-800 text-lg hover:bg-gray-200 dark:hover:bg-zinc-700 transition">🎮</button>
-                    </div>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-semibold text-gray-500 dark:text-gray-400 mb-2">아바타 배경 컬러</label>
-                    <div id="mypage-color-picker" class="flex items-center justify-between gap-2">
-                        <button type="button" data-color="from-pink-500 to-rose-500" class="mp-color-opt w-10 h-10 rounded-full bg-gradient-to-tr from-pink-500 to-rose-500 transition"></button>
-                        <button type="button" data-color="from-purple-500 to-indigo-600" class="mp-color-opt w-10 h-10 rounded-full bg-gradient-to-tr from-purple-500 to-indigo-600 transition"></button>
-                        <button type="button" data-color="from-blue-500 to-cyan-500" class="mp-color-opt w-10 h-10 rounded-full bg-gradient-to-tr from-blue-500 to-cyan-500 transition"></button>
-                        <button type="button" data-color="from-emerald-400 to-teal-600" class="mp-color-opt w-10 h-10 rounded-full bg-gradient-to-tr from-emerald-400 to-teal-600 transition"></button>
-                        <button type="button" data-color="from-amber-400 to-orange-500" class="mp-color-opt w-10 h-10 rounded-full bg-gradient-to-tr from-amber-400 to-orange-500 transition"></button>
-                        <button type="button" data-color="from-zinc-700 to-zinc-900" class="mp-color-opt w-10 h-10 rounded-full bg-gradient-to-tr from-zinc-700 to-zinc-900 transition"></button>
-                    </div>
-                </div>
-
-                <div class="space-y-3">
-                    <div>
-                        <label class="block text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1">표시 이름 (닉네임)</label>
-                        <input type="text" id="mypage-nickname-input" placeholder="닉네임 입력"
-                            class="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-sm focus:outline-none focus:border-blue-500 transition">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-gray-500 dark:text-gray-400 mb-1">상태 메시지 / 소개</label>
-                        <input type="text" id="mypage-bio-input" maxlength="60" placeholder="상태 메시지를 입력하세요 (최대 60자)"
-                            class="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-sm focus:outline-none focus:border-blue-500 transition">
-                    </div>
-                </div>
-
-                <div class="pt-3 border-t border-gray-100 dark:border-zinc-800 space-y-2">
-                    <button type="button" onclick="handleLogout()" class="w-full py-2.5 rounded-xl bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-gray-200 font-semibold text-xs hover:bg-gray-200 dark:hover:bg-zinc-700 transition">
-                        현재 계정 로그아웃
-                    </button>
-                    <button type="button" onclick="openDeleteAccountModal()" class="w-full py-2.5 rounded-xl bg-red-50 dark:bg-red-950/30 text-red-500 font-semibold text-xs hover:bg-red-100 dark:hover:bg-red-950/50 transition">
-                        계정 삭제
-                    </button>
-                </div>
-            </div>
-        </div>
-
-        <!-- =====================================================================
-             [MODAL 1] 새 채팅 시작 - 사용자 검색 모달
+             [MODAL 1] 새 채팅 시작 - 사용자 검색 및 단톡방 생성 모달
              ===================================================================== -->
         <div id="user-search-modal" class="hidden absolute inset-0 z-40 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-            <div class="bg-white dark:bg-zinc-900 w-full h-[85%] sm:h-[560px] rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden shadow-2xl border border-gray-200 dark:border-zinc-800">
-                <div class="px-4 py-3.5 border-b border-gray-100 dark:border-zinc-800 flex items-center justify-between">
+            <div class="bg-white dark:bg-zinc-900 w-full h-[85%] sm:h-[580px] rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden shadow-2xl border border-gray-200 dark:border-zinc-800">
+                <div class="px-4 py-3.5 border-b border-gray-100 dark:border-zinc-800 flex items-center justify-between shrink-0">
                     <button type="button" onclick="closeUserSearchModal()" class="text-sm text-gray-500 hover:text-gray-800 dark:hover:text-gray-200">취소</button>
-                    <h3 class="font-bold text-sm">새로운 메시지</h3>
-                    <div class="w-8"></div>
+                    <h3 class="font-bold text-sm">새로운 메시지 / 단톡방</h3>
+                    <button type="button" id="create-group-chat-btn" onclick="confirmSelectedChat()" class="text-sm font-bold text-blue-500 disabled:opacity-35 transition" disabled>
+                        다음
+                    </button>
                 </div>
-                <div class="px-4 py-2.5 border-b border-gray-100 dark:border-zinc-800 flex items-center gap-2">
+                <div id="group-name-bar" class="hidden px-4 py-2 bg-blue-50/70 dark:bg-blue-950/30 border-b border-gray-100 dark:border-zinc-800 flex items-center gap-2 shrink-0">
+                    <i class="fa-solid fa-users text-blue-500 text-xs"></i>
+                    <input type="text" id="modal-group-name" maxlength="30" placeholder="단톡방 이름 입력 (비워두면 참여자 이름으로 자동 설정)"
+                        class="flex-1 bg-transparent text-xs font-medium focus:outline-none">
+                </div>
+                <div id="selected-users-chips" class="hidden px-4 py-2 border-b border-gray-100 dark:border-zinc-800 flex flex-wrap gap-1.5 max-h-24 overflow-y-auto shrink-0"></div>
+                <div class="px-4 py-2.5 border-b border-gray-100 dark:border-zinc-800 flex items-center gap-2 shrink-0">
                     <span class="text-sm font-semibold text-gray-500">받는 사람:</span>
-                    <input type="text" id="modal-user-search" placeholder="@아이디 또는 닉네임 검색..."
+                    <input type="text" id="modal-user-search" placeholder="@아이디 또는 닉네임 검색 (여러 명 선택 가능)..."
                         class="flex-1 bg-transparent text-sm focus:outline-none">
                 </div>
                 <div id="modal-users-list" class="flex-1 overflow-y-auto p-2 space-y-1">
@@ -934,6 +600,8 @@
         let userChatRooms = [];
         let activeChatRoomId = null;
         let activePartner = null;
+        let activeGroupRoom = null;
+        let selectedGroupMembers = [];
         let savedAccounts = [];
         let pendingSaveAccount = null;
         let mypageDraftIcon = '';
@@ -948,6 +616,7 @@
         let lastNotifiedRoomTimestamps = {};
         let isInitialRoomsLoaded = false;
         let pendingNotifPartnerUsername = null;
+        let pendingNotifRoomId = null;
         let inAppNotifTimer = null;
 
         let unsubUsers = null;
@@ -1783,6 +1452,15 @@
             const filterQuery = (document.getElementById('inbox-search-input')?.value || '').trim().toLowerCase().replace(/^@/, '');
 
             const filteredRooms = userChatRooms.filter(room => {
+                if (room.isGroup) {
+                    if (!filterQuery) return true;
+                    const gTitle = getGroupRoomTitle(room).toLowerCase();
+                    const memberMatch = (room.participants || []).some(p => {
+                        const u = allUsersMap[p] || { username: p, nickname: p };
+                        return u.username.toLowerCase().includes(filterQuery) || u.nickname.toLowerCase().includes(filterQuery);
+                    });
+                    return gTitle.includes(filterQuery) || memberMatch;
+                }
                 const partnerUsername = (room.participants || []).find(p => p !== myUsername);
                 if (!partnerUsername) return false;
                 if (!filterQuery) return true;
@@ -1794,21 +1472,60 @@
                 listEl.innerHTML = `
                     <div class="text-center py-12 px-4">
                         <p class="text-sm font-semibold text-gray-500 dark:text-gray-400">진행 중인 대화가 없습니다</p>
-                        <p class="text-xs text-gray-400 mt-1">상단 친구 아이콘 또는 '+ 새 채팅'을 눌러 대화를 시작해보세요!</p>
+                        <p class="text-xs text-gray-400 mt-1">상단 친구 아이콘 또는 '+ 새 채팅'을 눌러 1:1 또는 단톡방을 시작해보세요!</p>
                     </div>
                 `;
                 return;
             }
 
             listEl.innerHTML = filteredRooms.map(room => {
+                const isUnread = Boolean(room.unreadBy && room.unreadBy[myUsername]);
+                const timeLabel = formatRelativeTime(room.lastMessageTime);
+
+                if (room.isGroup) {
+                    const groupTitle = getGroupRoomTitle(room);
+                    const memberCount = (room.participants || []).length;
+                    const senderNick = room.lastSenderId === myUsername
+                        ? '나'
+                        : (allUsersMap[room.lastSenderId]?.nickname || room.lastSenderId || '');
+                    const previewText = room.lastMessage
+                        ? (senderNick ? `${escapeHtml(senderNick)}: ${escapeHtml(room.lastMessage)}` : escapeHtml(room.lastMessage))
+                        : '단톡방 대화를 시작해보세요';
+
+                    return `
+                        <div onclick="openGroupChatRoom('${escapeHtml(room.id)}')"
+                             class="flex items-center justify-between px-3 py-2.5 rounded-2xl hover:bg-gray-50 dark:hover:bg-zinc-800/70 cursor-pointer transition active:scale-[0.99]">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <div class="relative shrink-0">
+                                    <div class="w-12 h-12 rounded-full bg-gradient-to-tr from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center text-white font-bold text-lg shadow-xs">
+                                        <i class="fa-solid fa-users text-base"></i>
+                                    </div>
+                                    <span class="absolute -bottom-0.5 -right-0.5 px-1.5 py-0.2 rounded-full bg-zinc-800 text-white text-[10px] font-bold border border-white dark:border-zinc-900">${memberCount}</span>
+                                </div>
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-1.5">
+                                        <p class="text-sm ${isUnread ? 'font-bold' : 'font-semibold'} truncate">${escapeHtml(groupTitle)}</p>
+                                        <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-purple-50 dark:bg-purple-950/50 text-purple-600 dark:text-purple-300 font-semibold shrink-0">단톡</span>
+                                    </div>
+                                    <div class="flex items-center gap-1.5 mt-0.5">
+                                        <p class="text-xs truncate ${isUnread ? 'font-bold text-gray-900 dark:text-white' : 'text-gray-500 dark:text-gray-400'}">
+                                            ${previewText}
+                                        </p>
+                                        <span class="text-[11px] text-gray-400 shrink-0">· ${timeLabel}</span>
+                                    </div>
+                                </div>
+                            </div>
+                            ${isUnread ? '<span class="w-2.5 h-2.5 rounded-full bg-blue-500 shrink-0 ml-2"></span>' : ''}
+                        </div>
+                    `;
+                }
+
                 const partnerUsername = room.participants.find(p => p !== myUsername);
                 const partner = allUsersMap[partnerUsername] || {
                     username: partnerUsername,
                     nickname: `@${partnerUsername}`,
                     avatarColor: 'from-blue-500 to-cyan-500'
                 };
-                const isUnread = Boolean(room.unreadBy && room.unreadBy[myUsername]);
-                const timeLabel = formatRelativeTime(room.lastMessageTime);
                 const previewText = room.lastSenderId === myUsername
                     ? `나: ${escapeHtml(room.lastMessage || '')}`
                     : escapeHtml(room.lastMessage || '대화를 시작해보세요');
@@ -1842,18 +1559,124 @@
             }).join('');
         }
 
+        function getGroupRoomTitle(room) {
+            if (room.groupName && room.groupName.trim()) return room.groupName.trim();
+            const myUsername = currentUserProfile?.username;
+            const others = (room.participants || [])
+                .filter(p => p !== myUsername)
+                .map(p => allUsersMap[p]?.nickname || p);
+            return others.length > 0 ? others.join(', ') : '그룹 채팅방';
+        }
+
         document.getElementById('inbox-search-input').addEventListener('input', renderChatRoomsList);
 
         window.openUserSearchModal = () => {
+            selectedGroupMembers = [];
+            document.getElementById('modal-group-name').value = '';
             document.getElementById('user-search-modal').classList.remove('hidden');
             const input = document.getElementById('modal-user-search');
             input.value = '';
+            updateSelectedGroupUI();
             input.focus();
             renderModalUsersList('');
         };
 
         window.closeUserSearchModal = () => {
+            selectedGroupMembers = [];
             document.getElementById('user-search-modal').classList.add('hidden');
+        };
+
+        window.toggleSelectUserForChat = (username) => {
+            if (!username) return;
+            if (selectedGroupMembers.includes(username)) {
+                selectedGroupMembers = selectedGroupMembers.filter(u => u !== username);
+            } else {
+                selectedGroupMembers.push(username);
+            }
+            updateSelectedGroupUI();
+            renderModalUsersList(document.getElementById('modal-user-search').value);
+        };
+
+        function updateSelectedGroupUI() {
+            const chipsEl = document.getElementById('selected-users-chips');
+            const groupNameBar = document.getElementById('group-name-bar');
+            const confirmBtn = document.getElementById('create-group-chat-btn');
+
+            if (selectedGroupMembers.length === 0) {
+                chipsEl.classList.add('hidden');
+                groupNameBar.classList.add('hidden');
+                confirmBtn.disabled = true;
+                confirmBtn.textContent = '다음';
+                return;
+            }
+
+            chipsEl.classList.remove('hidden');
+            chipsEl.innerHTML = selectedGroupMembers.map(uname => {
+                const u = allUsersMap[uname] || { username: uname, nickname: uname };
+                return `
+                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-300 text-xs font-semibold">
+                        ${escapeHtml(u.nickname)}
+                        <button type="button" onclick="toggleSelectUserForChat('${escapeHtml(uname)}')" class="hover:text-red-500 ml-0.5">
+                            <i class="fa-solid fa-xmark text-[10px]"></i>
+                        </button>
+                    </span>
+                `;
+            }).join('');
+
+            confirmBtn.disabled = false;
+            if (selectedGroupMembers.length >= 2) {
+                groupNameBar.classList.remove('hidden');
+                confirmBtn.textContent = `단톡방 (${selectedGroupMembers.length + 1}명)`;
+            } else {
+                groupNameBar.classList.add('hidden');
+                confirmBtn.textContent = '1:1 채팅';
+            }
+        }
+
+        window.confirmSelectedChat = async () => {
+            if (selectedGroupMembers.length === 0 || !currentUserProfile) return;
+            const chosen = [...selectedGroupMembers];
+            const customGroupName = document.getElementById('modal-group-name').value.trim();
+            closeUserSearchModal();
+
+            if (chosen.length === 1) {
+                openChatWithUser(chosen[0]);
+                return;
+            }
+
+            const myUsername = currentUserProfile.username;
+            const allParticipants = Array.from(new Set([myUsername, ...chosen])).sort();
+            const groupRoomId = `group_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+            const defaultTitle = customGroupName || chosen.map(u => allUsersMap[u]?.nickname || u).join(', ');
+            const now = Date.now();
+
+            const unreadMap = {};
+            allParticipants.forEach(p => { unreadMap[p] = p !== myUsername; });
+
+            await dbSetDoc('chatRooms', groupRoomId, {
+                isGroup: true,
+                groupName: defaultTitle,
+                participants: allParticipants,
+                lastMessage: `${currentUserProfile.nickname}님이 단톡방을 만들었습니다.`,
+                lastMessageTime: now,
+                lastSenderId: myUsername,
+                unreadBy: unreadMap,
+                createdAt: now
+            });
+
+            await dbAddDoc('messages', {
+                roomId: groupRoomId,
+                senderId: myUsername,
+                text: `👋 ${defaultTitle} 단톡방이 개설되었습니다!`,
+                imageUrl: '',
+                replyTo: null,
+                createdAt: now,
+                read: false,
+                liked: false,
+                deleted: false
+            });
+
+            openGroupChatRoom(groupRoomId);
         };
 
         document.getElementById('modal-user-search').addEventListener('input', async (e) => {
@@ -1888,21 +1711,26 @@
                 return;
             }
 
-            listEl.innerHTML = users.map(user => `
-                <div onclick="selectUserFromModal('${escapeHtml(user.username)}')"
-                     class="flex items-center justify-between p-2.5 rounded-2xl hover:bg-gray-100 dark:hover:bg-zinc-800 cursor-pointer transition">
-                    <div class="flex items-center gap-3">
-                        <div class="w-11 h-11 rounded-full bg-gradient-to-tr ${user.avatarColor || 'from-blue-500 to-cyan-500'} flex items-center justify-center text-white font-bold text-base overflow-hidden">
-                            ${renderAvatarInner(user)}
+            listEl.innerHTML = users.map(user => {
+                const isSelected = selectedGroupMembers.includes(user.username);
+                return `
+                    <div onclick="toggleSelectUserForChat('${escapeHtml(user.username)}')"
+                         class="flex items-center justify-between p-2.5 rounded-2xl hover:bg-gray-100 dark:hover:bg-zinc-800 cursor-pointer transition">
+                        <div class="flex items-center gap-3">
+                            <div class="w-11 h-11 rounded-full bg-gradient-to-tr ${user.avatarColor || 'from-blue-500 to-cyan-500'} flex items-center justify-center text-white font-bold text-base overflow-hidden">
+                                ${renderAvatarInner(user)}
+                            </div>
+                            <div>
+                                <p class="text-sm font-semibold">${escapeHtml(user.nickname)}</p>
+                                <p class="text-xs text-gray-400">@${escapeHtml(user.username)}</p>
+                            </div>
                         </div>
-                        <div>
-                            <p class="text-sm font-semibold">${escapeHtml(user.nickname)}</p>
-                            <p class="text-xs text-gray-400">@${escapeHtml(user.username)}</p>
-                        </div>
+                        <span class="w-6 h-6 rounded-full flex items-center justify-center border ${isSelected ? 'bg-blue-500 border-blue-500 text-white' : 'border-gray-300 dark:border-zinc-600 text-transparent'} transition">
+                            <i class="fa-solid fa-check text-xs"></i>
+                        </span>
                     </div>
-                    <span class="text-xs font-semibold text-blue-500 bg-blue-50 dark:bg-blue-950/50 px-3 py-1.5 rounded-full">채팅</span>
-                </div>
-            `).join('');
+                `;
+            }).join('');
         }
 
         window.selectUserFromModal = (partnerUsername) => {
@@ -1911,6 +1739,14 @@
         };
 
         function updateActivePartnerStatusUI() {
+            if (activeGroupRoom) {
+                const dot = document.getElementById('chat-partner-online-dot');
+                const sub = document.getElementById('chat-partner-username');
+                dot.classList.add('hidden');
+                const names = (activeGroupRoom.participants || []).map(p => allUsersMap[p]?.nickname || p).join(', ');
+                sub.textContent = `${(activeGroupRoom.participants || []).length}명 참여 · ${names}`;
+                return;
+            }
             if (!activePartner) return;
             const online = isUserOnline(activePartner);
             const dot = document.getElementById('chat-partner-online-dot');
@@ -1927,8 +1763,26 @@
         function updateTypingIndicatorUI(roomData) {
             const indicator = document.getElementById('typing-indicator');
             const textEl = document.getElementById('typing-indicator-text');
-            if (!indicator || !activePartner || !roomData || !roomData.typingStatus) {
+            if (!indicator || !roomData || !roomData.typingStatus || !currentUserProfile) {
                 if (indicator) indicator.classList.add('hidden');
+                return;
+            }
+            if (roomData.isGroup) {
+                const myUsername = currentUserProfile.username;
+                const typingUsers = (roomData.participants || []).filter(p => p !== myUsername && (Date.now() - (roomData.typingStatus[p] || 0)) < 4000);
+                if (typingUsers.length > 0) {
+                    const names = typingUsers.map(p => allUsersMap[p]?.nickname || p).join(', ');
+                    textEl.textContent = `${names}님이 입력 중...`;
+                    indicator.classList.remove('hidden');
+                    const container = document.getElementById('messages-container');
+                    container.scrollTop = container.scrollHeight;
+                } else {
+                    indicator.classList.add('hidden');
+                }
+                return;
+            }
+            if (!activePartner) {
+                indicator.classList.add('hidden');
                 return;
             }
             const partnerTypingAt = roomData.typingStatus[activePartner.username] || 0;
@@ -1951,6 +1805,50 @@
             }).catch(() => {});
         }
 
+        window.openGroupChatRoom = async (roomId) => {
+            if (!firebaseUser || !currentUserProfile) return;
+            const myUsername = currentUserProfile.username;
+            const roomData = userChatRooms.find(r => r.id === roomId) || (await dbGetDoc('chatRooms', roomId));
+            if (!roomData) {
+                showToast("단톡방 정보를 찾을 수 없습니다.");
+                return;
+            }
+
+            activePartner = null;
+            activeGroupRoom = roomData;
+            activeChatRoomId = roomId;
+            cancelReply();
+
+            const title = getGroupRoomTitle(roomData);
+            const memberCount = (roomData.participants || []).length;
+
+            const headerAvatar = document.getElementById('chat-partner-avatar');
+            headerAvatar.className = 'w-9 h-9 rounded-full bg-gradient-to-tr from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center text-white font-bold text-sm shadow-sm';
+            headerAvatar.innerHTML = '<i class="fa-solid fa-users text-xs"></i>';
+            document.getElementById('chat-partner-nickname').textContent = title;
+            updateActivePartnerStatusUI();
+
+            const introAvatar = document.getElementById('intro-avatar');
+            introAvatar.className = 'w-16 h-16 mx-auto mb-2.5 rounded-full bg-gradient-to-tr from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center text-white font-bold text-2xl shadow-md';
+            introAvatar.innerHTML = '<i class="fa-solid fa-users text-xl"></i>';
+            document.getElementById('intro-nickname').textContent = title;
+            document.getElementById('intro-username').textContent = `${memberCount}명 참여 중 · 단톡방`;
+
+            showView('chat-view');
+            document.getElementById('message-input').focus();
+
+            try {
+                updateTypingIndicatorUI(roomData);
+                if (roomData.unreadBy && roomData.unreadBy[myUsername]) {
+                    await dbUpdateDoc('chatRooms', roomId, {
+                        [`unreadBy.${myUsername}`]: false
+                    });
+                }
+            } catch (e) {}
+
+            subscribeRoomMessages(roomId);
+        };
+
         window.openChatWithUser = async (partnerUsername) => {
             if (!firebaseUser || !currentUserProfile) return;
             const myUsername = currentUserProfile.username;
@@ -1960,6 +1858,7 @@
                 avatarColor: 'from-blue-500 to-cyan-500'
             };
 
+            activeGroupRoom = null;
             activePartner = partner;
             const sortedUsernames = [myUsername, partnerUsername].sort();
             const roomId = `${sortedUsernames[0]}__${sortedUsernames[1]}`;
@@ -2002,6 +1901,7 @@
             }
             activeChatRoomId = null;
             activePartner = null;
+            activeGroupRoom = null;
             cancelReply();
             showView('inbox-view');
         };
@@ -2033,7 +1933,7 @@
             if (!target || target.deleted) return;
             const senderName = target.senderId === currentUserProfile.username
                 ? '나'
-                : (activePartner?.nickname || `@${target.senderId}`);
+                : (allUsersMap[target.senderId]?.nickname || activePartner?.nickname || `@${target.senderId}`);
             const snippet = target.imageUrl ? '📷 사진' : (target.text || '');
 
             replyingToMessage = {
@@ -2157,13 +2057,21 @@
                         </div>
                     `;
                 } else {
-                    const partner = activePartner || { nickname: 'P', avatarColor: 'from-gray-400 to-gray-600' };
+                    const senderObj = allUsersMap[msg.senderId] || activePartner || {
+                        username: msg.senderId,
+                        nickname: `@${msg.senderId}`,
+                        avatarColor: 'from-gray-400 to-gray-600'
+                    };
+                    const groupSenderLabel = activeGroupRoom
+                        ? `<span class="text-[11px] font-semibold text-gray-500 dark:text-gray-400 ml-9 mb-0.5">${escapeHtml(senderObj.nickname)}</span>`
+                        : '';
                     return `
                         <div class="group flex flex-col items-start">
+                            ${groupSenderLabel}
                             <div class="${replyQuoteHtml ? 'ml-9' : ''}">${replyQuoteHtml}</div>
                             <div class="flex items-end gap-2 max-w-[82%]">
-                                <div class="w-7 h-7 rounded-full bg-gradient-to-tr ${partner.avatarColor} flex items-center justify-center text-white font-bold text-xs shrink-0 mb-0.5 overflow-hidden">
-                                    ${renderAvatarInner(partner)}
+                                <div class="w-7 h-7 rounded-full bg-gradient-to-tr ${senderObj.avatarColor} flex items-center justify-center text-white font-bold text-xs shrink-0 mb-0.5 overflow-hidden">
+                                    ${renderAvatarInner(senderObj)}
                                 </div>
                                 <div ondblclick="toggleMessageHeart('${msg.id}', ${!!msg.liked})"
                                      title="더블클릭하여 하트 공감"
@@ -2255,7 +2163,7 @@
             e.preventDefault();
             const input = document.getElementById('message-input');
             const text = input.value.trim();
-            if (!text || !activeChatRoomId || !activePartner || !currentUserProfile) return;
+            if (!text || !activeChatRoomId || (!activePartner && !activeGroupRoom) || !currentUserProfile) return;
 
             input.value = '';
             setMyTypingState(false);
@@ -2264,7 +2172,6 @@
 
         async function sendMessagePayload({ text = '', imageUrl = '' }) {
             const myUsername = currentUserProfile.username;
-            const partnerUsername = activePartner.username;
             const roomId = activeChatRoomId;
             const now = Date.now();
             const replyData = replyingToMessage ? { ...replyingToMessage } : null;
@@ -2284,17 +2191,35 @@
                 });
 
                 const roomPreview = imageUrl ? '📷 사진을 보냈습니다.' : text;
-                await dbSetDoc('chatRooms', roomId, {
-                    participants: [myUsername, partnerUsername].sort(),
-                    lastMessage: roomPreview,
-                    lastMessageTime: now,
-                    lastSenderId: myUsername,
-                    [`typingStatus.${myUsername}`]: 0,
-                    unreadBy: {
-                        [partnerUsername]: true,
-                        [myUsername]: false
-                    }
-                }, true);
+
+                if (activeGroupRoom) {
+                    const participants = activeGroupRoom.participants || [myUsername];
+                    const unreadMap = {};
+                    participants.forEach(p => { unreadMap[p] = p !== myUsername; });
+                    await dbSetDoc('chatRooms', roomId, {
+                        isGroup: true,
+                        groupName: activeGroupRoom.groupName || '',
+                        participants: participants,
+                        lastMessage: roomPreview,
+                        lastMessageTime: now,
+                        lastSenderId: myUsername,
+                        [`typingStatus.${myUsername}`]: 0,
+                        unreadBy: unreadMap
+                    }, true);
+                } else if (activePartner) {
+                    const partnerUsername = activePartner.username;
+                    await dbSetDoc('chatRooms', roomId, {
+                        participants: [myUsername, partnerUsername].sort(),
+                        lastMessage: roomPreview,
+                        lastMessageTime: now,
+                        lastSenderId: myUsername,
+                        [`typingStatus.${myUsername}`]: 0,
+                        unreadBy: {
+                            [partnerUsername]: true,
+                            [myUsername]: false
+                        }
+                    }, true);
+                }
             } catch (err) {
                 console.error("메시지 전송 실패:", err);
                 showToast("메시지 전송에 실패했습니다.");
@@ -2501,7 +2426,12 @@
         }
 
         window.startCall = async (callType = 'audio') => {
-            if (!currentUserProfile || !activePartner) return;
+            if (!currentUserProfile) return;
+            if (activeGroupRoom) {
+                showToast("음성·영상 통화는 1:1 채팅방에서만 지원됩니다.");
+                return;
+            }
+            if (!activePartner) return;
             if (activeCallSession) {
                 showToast("이미 진행 중인 통화가 있습니다.");
                 return;
